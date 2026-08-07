@@ -21,12 +21,19 @@
 package de.unijena.bioinf.sirius.peakprocessor;
 
 import de.unijena.bioinf.ChemistryBase.ms.MutableMs2Experiment;
+import de.unijena.bioinf.sirius.ProcessedInput;
 
 /**
  * Applies changes on the spectrum before merging
  */
 public interface UnmergedSpectrumProcessor {
 
-    public void process(MutableMs2Experiment experiment);
+    /**
+     * @param input      the ProcessedInput under construction. It holds no merged peaks yet, but it does accept
+     *                   annotations, which is how a processor hands a per-scan result to the later stages. A
+     *                   processor that only rewrites intensities may ignore it.
+     * @param experiment the unmerged spectra, still carrying their original per-scan masses
+     */
+    public void process(ProcessedInput input, MutableMs2Experiment experiment);
 
 }

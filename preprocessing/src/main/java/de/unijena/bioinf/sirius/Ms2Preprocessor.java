@@ -29,8 +29,12 @@ import de.unijena.bioinf.sirius.merging.Ms2Merger;
 import de.unijena.bioinf.sirius.peakprocessor.MergedSpectrumProcessor;
 import de.unijena.bioinf.sirius.peakprocessor.NoiseIntensityThresholdFilter;
 import de.unijena.bioinf.sirius.peakprocessor.NormalizeToSumPreprocessor;
+import de.unijena.bioinf.sirius.isotopes.IsotopePatternInRawMs2Detector;
+import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePeakResolver;
 import de.unijena.bioinf.sirius.peakprocessor.UnmergedSpectrumProcessor;
 import de.unijena.bioinf.sirius.validation.Ms2Validator;
+
+import de.unijena.bioinf.ChemistryBase.ms.Deviation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,7 +50,12 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
         super();
         this.validator = new Ms2Validator();
         this.preprocessors = new ArrayList<>(Arrays.asList(
-                new NormalizeToSumPreprocessor()
+                new NormalizeToSumPreprocessor(),
+                // Judges isotope peaks while the per-scan masses are still intact. It has to run before merging,
+                // because merging averages peaks within its window and a 13C peak lies only 4.5 mDa below a
+                // fragment carrying one more hydrogen - once averaged, neither mass survives. Does nothing unless
+                // IsotopeMs2Settings is FILTER or SCORE, and the shipped default is IGNORE.
+                new IsotopePatternInRawMs2Detector()
         ));
         this.postProcessors = new ArrayList<>(Arrays.asList(
            new NoiseIntensityThresholdFilter()
@@ -58,11 +67,15 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
         final ProcessedInput processedInput = super.preprocess(experiment);
         preProcessMsMs(processedInput);
         mergePeaks(processedInput);
+        // must sit between merging and renormalisation: it needs the merged peaks, and it deletes some of them,
+        // which changes both the base peak and the peak indices that renormalisation assigns
+        new Ms2IsotopePeakResolver().resolve(processedInput);
         renormalizeSpectrum(processedInput);
         postProcessMsMs(processedInput);
         replacePrecursorPeakByIsotopePeak(processedInput);
         return processedInput;
     }
+
 
     private void replacePrecursorPeakByIsotopePeak(ProcessedInput input) {
         Ms1IsotopePattern annotation = input.getAnnotation(Ms1IsotopePattern.class, Ms1IsotopePattern::none);
@@ -93,7 +106,7 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
 
     private void preProcessMsMs(ProcessedInput processedInput) {
         for (UnmergedSpectrumProcessor p : preprocessors) {
-            p.process(processedInput.getExperimentInformation());
+            p.process(processedInput, processedInput.getExperimentInformation());
         }
     }
 

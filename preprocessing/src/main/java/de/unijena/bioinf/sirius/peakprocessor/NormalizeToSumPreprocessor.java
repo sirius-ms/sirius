@@ -30,7 +30,7 @@ import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
  */
 public class NormalizeToSumPreprocessor implements UnmergedSpectrumProcessor {
     @Override
-    public void process(MutableMs2Experiment experiment) {
+    public void process(de.unijena.bioinf.sirius.ProcessedInput input, MutableMs2Experiment experiment) {
         if (experiment.getMs2Spectra().size()<=1) return;
         double basePeak = Double.NaN;
         // first: find base peak
