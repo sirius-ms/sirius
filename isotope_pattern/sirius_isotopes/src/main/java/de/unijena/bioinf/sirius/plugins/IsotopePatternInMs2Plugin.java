@@ -242,22 +242,34 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
         // here"; the call sites that read it are guarded instead.
     }
 
+    /**
+     * Only once the graph really contains isotope NODES.
+     *
+     * <p>The reduction rules assume every path runs from larger to smaller masses, which a synthetic isotope node
+     * plainly violates, so they must be off when one is present. But they were being switched off far too eagerly:
+     * the old test was whether the {@link Ms2IsotopePattern} annotation EXISTS on the graph, and
+     * {@code introduceIsotopeLosses} creates that annotation unconditionally before it looks at a single fragment.
+     * Any spectrum with an extracted pattern therefore lost reduction, whether or not a node was ever added.
+     *
+     * <p>That distinction used to be nearly free, because the mechanism rarely fired. It is not free now: the
+     * scoring is deliberately strict, so the common case is a spectrum where patterns were extracted, none scored
+     * positive, and the graph is an ordinary one that reduces perfectly well.
+     *
+     * <p>An isotope node carries {@link IsotopicMarker}, so that is what to ask about.
+     */
     @Override
     public boolean isGraphReductionForbidden(FGraph graph) {
-        return graph.getFragmentAnnotationOrNull(Ms2IsotopePattern.class)!=null;
+        final FragmentAnnotation<IsotopicMarker> marker = graph.getFragmentAnnotationOrNull(IsotopicMarker.class);
+        if (marker == null) return false;
+        for (Fragment f : graph.getFragmentsWithoutRoot())
+            if (marker.get(f, IsotopicMarker::isNot).isIsotope()) return true;
+        return false;
     }
 
     @Override
     protected void afterGraphBuilding(ProcessedInput input, FGraph graph) {
         if (input.getPeakAnnotations().containsKey(ExtractedMs2IsotopePattern.class))
             new IntroduceIsotopeLosses(input, graph).introduceIsotopeLosses();
-    }
-
-    private boolean hasIsotopicPeaks(ProcessedInput input) {
-        if(!input.getPeakAnnotations().containsKey(ExtractedMs2IsotopePattern.class))
-            return false;
-        final PeakAnnotation<ExtractedMs2IsotopePattern> pat = input.getPeakAnnotationOrThrow(ExtractedMs2IsotopePattern.class);
-        return input.getMergedPeaks().stream().anyMatch(x->pat.get(x)!=null);
     }
 
     @Override
