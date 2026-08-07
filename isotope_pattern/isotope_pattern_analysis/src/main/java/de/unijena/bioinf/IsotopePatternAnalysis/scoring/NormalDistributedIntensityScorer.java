@@ -31,15 +31,6 @@ import de.unijena.bioinf.IsotopePatternAnalysis.IsotopicIntensitySettings;
 /**
  * Models isotope intensity deviations as normal distributions of absolute and relative errors
  * Takes two parameters: sigmaA for absolute deviations and sigmaR for relative deviations
- *
- * <h3>What the two sigmas actually control</h3>
- * With {@link #LOGODDS} on, the density prefactor {@code 1/(2*pi*m*sigmaR*sigmaA)} is identical in the term and in
- * its reference, so the whole per-peak score collapses to
- * <pre>  score = (sigmaRef^2 - delta^2) / (2 * (sigmaA^2 + m^2 * sigmaR^2)),  sigmaRef = 2*m*sigmaR + 2*sigmaA</pre>
- * Writing {@code a = sigmaA} and {@code b = m*sigmaR}, a PERFECT match scores {@code 2*(a+b)^2/(a^2+b^2)}, which
- * lies in [2, 4] for every possible pair of sigmas. So the sigmas cannot make the bonus for a well-matched peak
- * smaller - they only set the ACCEPTANCE WINDOW, since the score turns negative exactly when
- * {@code |delta| > sigmaRef}. ENLARGING sigmaA therefore admits MORE badly-matched peaks, not fewer.
  */
 public class NormalDistributedIntensityScorer implements IsotopePatternScorer{
 
