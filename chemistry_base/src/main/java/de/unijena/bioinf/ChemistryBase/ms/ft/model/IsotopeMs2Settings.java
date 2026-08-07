@@ -45,12 +45,16 @@ public class IsotopeMs2Settings implements Ms2ExperimentAnnotation {
          * isotope reading against the fragment reading of the same peak and keeps whichever fits better.
          */
         SCORE;
+        // SCORE is NOT the default and is measurably worse than FILTER: 81.1% against 81.7% top-1 formula
+        // accuracy on 2,960 compounds, with 15 more regressions for the same number of improvements. The isotope
+        // score's only discriminating channels are mass-accuracy ones, and a peak's mass is already scored by
+        // MassDeviationVertexScorer. Kept for the day the scoring is given a channel of its own.
     }
 
     public final Strategy value;
 
     public IsotopeMs2Settings() {
-        this.value = Strategy.SCORE;
+        this.value = Strategy.FILTER;
     }
     public IsotopeMs2Settings(Strategy strategy) {
         this.value = strategy;

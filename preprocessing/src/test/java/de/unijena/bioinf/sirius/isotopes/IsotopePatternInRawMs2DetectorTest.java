@@ -235,11 +235,14 @@ public class IsotopePatternInRawMs2DetectorTest {
     }
 
     @Test
-    public void theShippedDefaultIsScore() {
-        // changed from IGNORE once the mechanism was measured to help: +3.3 points of top-1 formula accuracy on
-        // a contaminated library, and within noise of no-op on clean ones
-        assertEquals(IsotopeMs2Settings.Strategy.SCORE, new IsotopeMs2Settings().value);
+    public void theShippedDefaultIsFilter() {
+        // IGNORE until the mechanism was measured to help, then briefly SCORE, and now FILTER. Measured on 2,960
+        // compounds of a co-isolation-heavy library: IGNORE 77.8% top-1 formula accuracy, FILTER 81.7%, SCORE
+        // 81.1%. Deleting the isotope peaks the detector is sure of is what earns the +3.9; scoring the doubtful
+        // ones on top hands 0.6 of it back and produces 15 more regressions for the same number of improvements.
+        assertEquals(IsotopeMs2Settings.Strategy.FILTER, new IsotopeMs2Settings().value);
+        // the default must still engage the DETECTOR - FILTER needs the verdicts in order to delete anything
         assertNotNull(detectUnder(null).getAnnotationOrNull(RawMs2IsotopeFlags.class),
-                "with no annotation set, the default must now engage the detector");
+                "with no annotation set, the default must still engage the detector");
     }
 }
