@@ -26,15 +26,31 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @DefaultProperty
 public class IsotopeMs2Settings implements Ms2ExperimentAnnotation {
+    /**
+     * What to do about isotope peaks that were co-isolated into an MS/MS spectrum. The three values are a ladder:
+     * each does everything the one before it does, and a little more.
+     */
     @Schema(name = "IsotopeMs2Strategy")
     public enum Strategy {
-        IGNORE,FILTER,SCORE;
+        /** Do nothing. Isotope peaks stay in the spectrum and the tree explains them as fragments. */
+        IGNORE,
+        /**
+         * Detect isotope peaks and DELETE the certain ones - those whose mass matches an isotopologue step
+         * closely enough that no fragment formula competes for the position. Peaks that merely might be
+         * isotopes are left in the spectrum untouched.
+         */
+        FILTER,
+        /**
+         * As FILTER, and additionally hand the doubtful peaks to the fragmentation tree, which scores the
+         * isotope reading against the fragment reading of the same peak and keeps whichever fits better.
+         */
+        SCORE;
     }
 
     public final Strategy value;
 
     public IsotopeMs2Settings() {
-        this.value = Strategy.IGNORE;
+        this.value = Strategy.SCORE;
     }
     public IsotopeMs2Settings(Strategy strategy) {
         this.value = strategy;
