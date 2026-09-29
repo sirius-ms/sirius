@@ -126,11 +126,11 @@ public class Ms2IsotopeMergingTest {
     }
 
     @Test
-    public void theShippedDefaultChangesNothing() {
+    public void ignoreChangesNothing() {
         ProcessedInput enabled = preprocess(true);
         ProcessedInput untouched = preprocess(false);
         assertTrue(hasPeakAt(untouched.getMergedPeaks(), 200.05 + C13),
-                "under the default strategy every peak reaches the tree builder exactly as before");
+                "under IGNORE every peak reaches the tree builder exactly as before");
         assertTrue(untouched.getMergedPeaks().size() > enabled.getMergedPeaks().size(),
                 "which means more peaks than when isotope handling is switched on");
     }

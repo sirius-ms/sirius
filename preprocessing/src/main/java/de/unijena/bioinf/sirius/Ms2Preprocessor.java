@@ -53,8 +53,8 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
                 new NormalizeToSumPreprocessor(),
                 // Judges isotope peaks while the per-scan masses are still intact. It has to run before merging,
                 // because merging averages peaks within its window and a 13C peak lies only 4.5 mDa below a
-                // fragment carrying one more hydrogen - once averaged, neither mass survives. Does nothing unless
-                // IsotopeMs2Settings is FILTER or SCORE, and the shipped default is IGNORE.
+                // fragment carrying one more hydrogen - once averaged, neither mass survives. Does nothing under
+                // IsotopeMs2Settings.IGNORE; the shipped default is FILTER, so it runs on every MS/MS computation.
                 new IsotopePatternInRawMs2Detector()
         ));
         this.postProcessors = new ArrayList<>(Arrays.asList(

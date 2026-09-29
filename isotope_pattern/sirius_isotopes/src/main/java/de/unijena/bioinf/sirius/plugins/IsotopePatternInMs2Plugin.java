@@ -140,7 +140,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
      * double-counting is real but is not what drives the wrong-formula preference. Off on principle - it charges
      * one error twice for a quantity that is not independent - at no measurable cost.
      */
-    public static final boolean MS2_ISOTOPE_SCORE_ABSOLUTE_MASS = true;
+    public static final boolean MS2_ISOTOPE_SCORE_ABSOLUTE_MASS = false;
 
     /**
      * Absolute error on an MS/MS isotope peak's intensity relative to its own monoisotopic peak - MS2 only, where
@@ -766,7 +766,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
             final FragmentIsotopeGenerator fiso = new FragmentIsotopeGenerator();
             final SimpleSpectrum unnormalizedSimulation;
             if (rootByOffset != null) {
-                fiso.setMaximalNumberOfPeaks(Math.min(rootByOffset.size(), highestOffset + 1));
+                // the fold sizes its own generator to the precursor pattern's length, so nothing to set here
                 unnormalizedSimulation = fiso.simulateFragmentPatternWithImperfectFilter(
                         rootByOffset, fragment.getFormula(), root.subtract(formula), ion);
             } else {

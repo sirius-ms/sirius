@@ -171,25 +171,25 @@ public class IsotopePatternInRawMs2DetectorTest {
     }
 
     @Test
-    public void aPartnerOnAWeakPeakIsRevokedWhenAStrongerPeakHasNone() {
+    public void aLonePartnerAmongPartnerlessIntensePeaksFailsTheGuardRail() {
         MutableMs2Spectrum spectrum = new MutableMs2Spectrum();
         spectrum.setPrecursorMz(300.0);
         spectrum.setCollisionEnergy(CollisionEnergy.none());
-        // strong peaks, none of them carrying a partner: whatever the isolation window did, it did not transmit
-        // isotopes, because a strong peak's isotope peak would be the easiest of all to see
+        // three intense peaks without a partner, and one neutron-spaced pair far down the ranking: four peaks
+        // are inspected and one carries, which is below CONTAMINATION_THRESHOLD, so the guard rail discards
+        // every verdict. That is the population rule; there is deliberately no per-peak "weaker than the
+        // strongest partner-less peak" revocation, see the CONTAMINATION_THRESHOLD javadoc.
         spectrum.addPeak(200.0, 100.0);
         spectrum.addPeak(180.0, 60.0);
         spectrum.addPeak(150.0, 40.0);
-        // and one neutron-spaced pair far down the ranking. A weaker peak's isotope peak is weaker still, so
-        // seeing one here while the peak at 100.0 has none is not physically possible - it is coincidence.
         spectrum.addPeak(90.0, 4.0);
         spectrum.addPeak(90.0 + C13, 0.4);
         RawMs2IsotopeFlags flags = run(spectrum);
 
         assertEquals(RawMs2IsotopeFlags.Flag.NONE, flags.flagOf(spectrum, 90.0 + C13),
-                "a partner below half the strongest partner-less peak cannot stand");
+                "one carrying peak among four inspected is below the contamination threshold");
         assertFalse(flags.isIsotopesTransmitted(),
-                "and with nothing left standing, the measurement transmitted no isotopes");
+                "and with the guard rail failed, the measurement transmitted no isotopes");
     }
 
     @Test

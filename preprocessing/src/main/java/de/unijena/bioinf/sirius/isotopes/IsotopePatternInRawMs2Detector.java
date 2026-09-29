@@ -283,7 +283,11 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
         }
     }
 
-    /** Judges one scan, then enforces that isotope visibility is monotone in intensity. */
+    /**
+     * Judges one scan's peaks pairwise and collects its intense peaks as guard-rail evidence. No per-peak
+     * revocation happens here: the only cross-peak rule is the guard rail over the whole measurement, see
+     * {@link #CONTAMINATION_THRESHOLD} for why the monotone-in-intensity alternative was rejected.
+     */
     private RawMs2IsotopeFlags.ScanFlags judgeScan(SimpleMutableSpectrum byMass, double precursorMass,
                                                    Deviation deviation, double globalBasePeak,
                                                    List<GuardRailPeak> evidence) {
