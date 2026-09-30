@@ -171,6 +171,60 @@ public class IsotopePatternInRawMs2DetectorTest {
     }
 
     @Test
+    public void aPlusOnePeakTooIntenseForAnyFormulaIsNotAnIsotope() {
+        MutableMs2Spectrum spectrum = new MutableMs2Spectrum();
+        spectrum.setPrecursorMz(300.0);
+        spectrum.setCollisionEnergy(CollisionEnergy.none());
+        // a neutron-spaced pair whose upper peak carries 80% of the lower one. At m/z 251 no formula gets past
+        // 0.23 (21 carbons), and the bound with its slack is 0.45, so this is a fragment pair - one that the
+        // old slack of 5 (bound 1.13) read as an isotope and FILTER then deleted
+        spectrum.addPeak(250.0, 100.0);
+        spectrum.addPeak(250.0 + C13, 80.0);
+        // real patterns around it, so the guard rail passes and the bound is what decides
+        spectrum.addPeak(200.0, 90.0);
+        spectrum.addPeak(200.0 + C13, 11.0);
+        spectrum.addPeak(180.0, 70.0);
+        spectrum.addPeak(180.0 + C13, 8.0);
+        spectrum.addPeak(150.0, 50.0);
+        spectrum.addPeak(150.0 + C13, 6.0);
+        RawMs2IsotopeFlags flags = run(spectrum);
+
+        assertTrue(flags.isIsotopesTransmitted());
+        assertEquals(RawMs2IsotopeFlags.Flag.NONE, flags.flagOf(spectrum, 250.0 + C13),
+                "a +1 peak at 80% of its partner exceeds what any formula at this mass permits");
+        assertEquals(RawMs2IsotopeFlags.Flag.ISOTOPE, flags.flagOf(spectrum, 200.0 + C13),
+                "while an ordinary 12% partner is untouched by the tightened bound");
+    }
+
+    @Test
+    public void aBrominePlusTwoPeakNearlyTwiceItsPartnerIsStillAnIsotope() {
+        final double BR = 1.9957959855;
+        MutableMs2Spectrum spectrum = new MutableMs2Spectrum();
+        spectrum.setPrecursorMz(300.0);
+        spectrum.setCollisionEnergy(CollisionEnergy.none());
+        // Br2: the +2 peak predicts 1.95x the monoisotopic one, and MS/MS transmission pushes it higher still
+        spectrum.addPeak(200.0, 100.0);
+        spectrum.addPeak(200.0 + BR, 190.0);
+        // single bromine, ordinary ratio
+        spectrum.addPeak(180.0, 90.0);
+        spectrum.addPeak(180.0 + BR, 85.0);
+        spectrum.addPeak(170.0, 80.0);
+        spectrum.addPeak(170.0 + BR, 75.0);
+        // and a pair on the bromine step where the upper peak is three times the lower: no bromine count that
+        // fits in 2.02 Da of search window produces that, so it is a fragment pair
+        spectrum.addPeak(150.0, 40.0);
+        spectrum.addPeak(150.0 + BR, 120.0);
+        RawMs2IsotopeFlags flags = run(spectrum);
+
+        assertTrue(flags.isIsotopesTransmitted());
+        assertEquals(RawMs2IsotopeFlags.Flag.ISOTOPE, flags.flagOf(spectrum, 200.0 + BR),
+                "a Br2 pattern must survive the +2 cap");
+        assertEquals(RawMs2IsotopeFlags.Flag.ISOTOPE, flags.flagOf(spectrum, 180.0 + BR));
+        assertEquals(RawMs2IsotopeFlags.Flag.NONE, flags.flagOf(spectrum, 150.0 + BR),
+                "three times its partner is beyond any halogen pattern");
+    }
+
+    @Test
     public void aLonePartnerAmongPartnerlessIntensePeaksFailsTheGuardRail() {
         MutableMs2Spectrum spectrum = new MutableMs2Spectrum();
         spectrum.setPrecursorMz(300.0);

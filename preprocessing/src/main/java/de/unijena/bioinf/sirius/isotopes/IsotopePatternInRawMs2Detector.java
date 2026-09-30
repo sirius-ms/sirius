@@ -221,13 +221,25 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
     public static final double CONTAMINATION_THRESHOLD = 0.4;
 
     /**
-     * Highest +1 intensity ratio credible without knowing the formula. A +1 peak is about
-     * (carbon count x 1.08%) of its monoisotopic peak and the carbon count cannot exceed mass/12. Multiplied by
-     * a generous slack, because measured MS2 isotope ratios are distorted and weak peaks are noisy - this vetoes
-     * only gross violations, such as a peak more intense than the one it would belong to.
+     * Slack on the highest +1 intensity ratio credible without knowing the formula. A +1 peak is about
+     * (carbon count x 1.08%) of its monoisotopic peak and the carbon count cannot exceed mass/12. That maximum
+     * is itself loose - a CHNO fragment carries roughly mass/14 to mass/18 carbons - and the measured MS2
+     * distortion at +1 is a median ratio of 1.014 with a typical scatter of 16%, so a factor of 2 leaves every
+     * real +1 peak far inside the bound. The previous value of 5 put the bound above 1 from m/z 222 upwards,
+     * which made it inert for most fragments of interest.
      */
-    public static final double INTENSITY_BOUND_SLACK = 5.0;
+    public static final double INTENSITY_BOUND_SLACK = 2.0;
     private static final double PLUS_ONE_RATIO_PER_CARBON = 0.010816;
+
+    /**
+     * Highest +2 intensity ratio credible without knowing the formula. Unlike carbon, a halogen count cannot
+     * be bounded by mass in any useful way (bromine at m/z 300 allows three atoms), and the three standalone
+     * steps are not separable at 5 ppm above ~250 Da, so this has to be absolute. Br2 predicts 1.95 and
+     * measured +2 ratios run about 14% high, so 2.2 is a real pattern. A nonsense filter only: a real
+     * fragment pair on a halogen step whose upper peak is up to 2.5x stronger still passes, and catching it
+     * would need the +4 peak, which this detector does not look for.
+     */
+    public static final double PLUS_TWO_INTENSITY_CAP = 2.5;
 
     @Override
     public void process(ProcessedInput input, MutableMs2Experiment experiment) {
@@ -369,11 +381,14 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
         }
         if (bestIsotope > admission) return RawMs2IsotopeFlags.Flag.NONE;
 
-        // an isotope peak cannot exceed the intensity its formula permits; the formula is unknown here, but the
-        // carbon count cannot exceed mass/12
+        // an isotope peak cannot exceed the intensity its formula permits. The formula is unknown here, but the
+        // carbon count cannot exceed mass/12, and no formula below ~1100 Da puts a +1 peak above its
+        // monoisotopic peak, so the +1 bound is additionally capped at 1. At +2 only an absolute cap is possible.
         if (nominal == 1) {
-            final double bound = upperMass / 12d * PLUS_ONE_RATIO_PER_CARBON * INTENSITY_BOUND_SLACK;
+            final double bound = Math.min(1d, upperMass / 12d * PLUS_ONE_RATIO_PER_CARBON * INTENSITY_BOUND_SLACK);
             if (intensityRatio > bound) return RawMs2IsotopeFlags.Flag.NONE;
+        } else if (intensityRatio > PLUS_TWO_INTENSITY_CAP) {
+            return RawMs2IsotopeFlags.Flag.NONE;
         }
 
         // Inside the admission window but outside the decision window: possible, not established. Saying ISOTOPE
