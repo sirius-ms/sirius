@@ -283,4 +283,23 @@ public class ProjectMaximumIntensitiesTest {
             assertEquals(1.0e6 * i, stored().run(100 + i).getApex(), "run " + (100 + i) + " lost its maximum");
         assertEquals(1.0e6 * writers, stored().getGlobal().getApex());
     }
+
+    /** Maxima folded together hold the higher value of each - per run, globally, and the features-without-run flag. */
+    @Test
+    public void testFoldingMaximaIntoMaxima() {
+        ProjectMaximumIntensities project = new ProjectMaximumIntensities();
+        project.fold(List.of(runFeature(RUN_A, 1.2e6, 3.4e7), runFeature(RUN_B, 8.0e5, 2.1e7)));
+        ProjectMaximumIntensities written = new ProjectMaximumIntensities();
+        written.fold(List.of(runFeature(RUN_A, 2.0e5, 5.0e7), runFeature(null, 2.5e6, 0), runFeature(3L, 1.0e5, 1.0e6)));
+
+        assertTrue(project.fold(written));
+        assertEquals(1.2e6, project.run(RUN_A).getApex(), "the higher peak height of run A is the one it had");
+        assertEquals(5.0e7, project.run(RUN_A).getAuc(), "the higher area came with the written features");
+        assertEquals(8.0e5, project.run(RUN_B).getApex(), "a run the written features did not touch keeps its own");
+        assertEquals(1.0e5, project.run(3L).getApex(), "a run only the written features knew joins");
+        assertEquals(2.5e6, project.getGlobal().getApex());
+        assertTrue(project.isFeaturesWithoutRun());
+
+        assertFalse(project.fold(written), "folding the same again raises nothing");
+    }
 }

@@ -197,6 +197,13 @@ public interface SiriusProjectDocumentDatabase<Storage extends Database<?>> exte
     Optional<RunFeatureValues> deriveMaximumIntensitiesKeepingRunFeatures();
 
     /**
+     * Folds maxima gathered from features that were written past {@link #featuresWritten} - as a schema
+     * conversion writes them - into the stored ones. A project that stores none yet is left so: its maxima are
+     * derived from every feature when first asked for, the written ones among them.
+     */
+    void foldIntoMaximumIntensities(@NotNull ProjectMaximumIntensities written) throws IOException;
+
+    /**
      * Project property tracking the SIRIUS project-data schema version this project's data conforms to, as one
      * integer - see {@link ProjectSchemaVersion#encoded()}. Says nothing about how the storage underneath lays
      * that data out - see {@code NitriteDatabase#isCompactionRecommended()} for that; it gates the one-time data

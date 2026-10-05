@@ -123,6 +123,20 @@ public abstract class SiriusProjectDatabaseImpl<Storage extends Database<?>> imp
         }
     }
 
+    @Override
+    public void foldIntoMaximumIntensities(@NotNull ProjectMaximumIntensities written) throws IOException {
+        synchronized (maximaLock) {
+            ProjectMaximumIntensities current = readMaximaLocked();
+            if (current == null)
+                return; // derived from every feature when first asked for, the written ones among them
+            ProjectMaximumIntensities next = current.copy();
+            if (next.fold(written)) {
+                upsertProjectMaximumIntensities(next);
+                maxima = next;
+            }
+        }
+    }
+
     @SneakyThrows
     @Override
     public @NotNull ProjectMaximumIntensities getMaximumIntensities() {

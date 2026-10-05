@@ -227,4 +227,23 @@ public class ProjectIntensityBackfillTest {
 
         assertEquals(recorded, db.findProjectMaximumIntensities().orElseThrow().getGlobal().getApex());
     }
+
+    /**
+     * A project that never stored its maxima keeps not storing them through the conversion - a partial value would
+     * leave out every feature the conversion did not touch - and derives them from all features on first use, the
+     * recorded intensity among them.
+     */
+    @Test
+    public void testAProjectWithoutStoredMaximaDerivesThemWithTheRecordedIntensity() throws Exception {
+        AlignedFeatures imported = importPeakList("/peaklists/laudanosine.mgf");
+        Double recorded = runFeaturesOf(imported.getAlignedFeatureId()).getFirst().getApexIntensity();
+        asBeforeVersion4(imported.getAlignedFeatureId());
+        db.removeProjectProperty(SiriusProjectDocumentDatabase.PROJECT_MAXIMUM_INTENSITIES_KEY);
+        reopen();
+
+        ProjectSchemaMigrator.migrateIfNeeded(db);
+
+        assertTrue(db.findProjectMaximumIntensities().isEmpty(), "the conversion stores no partial maxima");
+        assertEquals(recorded, db.getMaximumIntensities().getGlobal().getApex(), "derived on first use, recorded value included");
+    }
 }

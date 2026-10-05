@@ -41,6 +41,7 @@ import de.unijena.bioinf.ms.persistence.model.core.tags.TagDefinitions;
 import de.unijena.bioinf.ms.persistence.model.sirius.CsiStructureMatch;
 import de.unijena.bioinf.ms.persistence.model.sirius.CsiStructureSearchResult;
 import de.unijena.bioinf.ms.persistence.model.sirius.FTreeResult;
+import de.unijena.bioinf.ms.persistence.model.properties.ProjectMaximumIntensities;
 import de.unijena.bioinf.ms.persistence.model.sirius.FormulaCandidate;
 import de.unijena.bioinf.ms.properties.PropertyManager;
 import de.unijena.bioinf.storage.db.nosql.Database;
@@ -58,7 +59,6 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -400,10 +400,11 @@ public class ProjectSchemaMigrator {
         private final AtomicInteger intensitiesFilled = new AtomicInteger();
 
         /**
-         * The run features whose intensity the backfill wrote, so the project can fold them into its maxima once
-         * the pass is done. A feature the backfill creates is folded in as it is imported.
+         * The maxima of the run features whose intensity the backfill wrote, gathered as it goes - one entry per
+         * run, however many features there are - for the project to fold into its own once the pass is done. A
+         * feature the backfill creates is folded in as it is imported. Guarded by itself.
          */
-        private final Queue<Feature> intensityFeaturesUpdated = new ConcurrentLinkedQueue<>();
+        private final ProjectMaximumIntensities backfilledMaxima = new ProjectMaximumIntensities();
 
         /** The window around the precursor mass its MS1 peak is looked for in - the default an import uses. */
         private static final Deviation PRECURSOR_PEAK_DEVIATION =
@@ -516,10 +517,8 @@ public class ProjectSchemaMigrator {
                     project.addToDetectedAdducts(new HashSet<>(detectedAdducts));
                 inchi2Candidate.clear();
                 // The run features were written through the buffer, past the import that folds them into the
-                // project's maxima - so fold them here, once, rather than per feature.
-                if (!intensityFeaturesUpdated.isEmpty())
-                    project.featuresWritten(new ArrayList<>(intensityFeaturesUpdated));
-                intensityFeaturesUpdated.clear();
+                // project's maxima - so fold what they hold here, once, rather than per feature.
+                project.foldIntoMaximumIntensities(backfilledMaxima);
             }
 
             if (passes.contains(Pass.FORMULA_CANDIDATES))
@@ -982,8 +981,10 @@ public class ProjectSchemaMigrator {
             } else {
                 for (Feature runFeature : runFeatures) {
                     runFeature.setApexIntensity(intensity);
-                    intensityFeaturesUpdated.add(runFeature);
                     buffer.add(runFeature);
+                }
+                synchronized (backfilledMaxima) {
+                    backfilledMaxima.fold(runFeatures);
                 }
             }
             intensitiesFilled.incrementAndGet();

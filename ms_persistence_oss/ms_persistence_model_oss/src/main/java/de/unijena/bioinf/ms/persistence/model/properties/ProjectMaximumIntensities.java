@@ -79,6 +79,20 @@ public class ProjectMaximumIntensities {
             return raised;
         }
 
+        /** Takes the higher of each value of {@code other}, and says whether that raised either of them. */
+        boolean fold(@NotNull Maximum other) {
+            boolean raised = false;
+            if (other.apex > apex) {
+                apex = other.apex;
+                raised = true;
+            }
+            if (other.auc > auc) {
+                auc = other.auc;
+                raised = true;
+            }
+            return raised;
+        }
+
         Maximum copy() {
             return new Maximum(apex, auc);
         }
@@ -137,6 +151,22 @@ public class ProjectMaximumIntensities {
         other.runs.forEach((runId, maximum) -> runs.computeIfAbsent(runId, id -> new Maximum()).merge(maximum));
         global.merge(other.global);
         featuresWithoutRun |= other.featuresWithoutRun;
+    }
+
+    /**
+     * Folds {@code other} in - maxima gathered elsewhere, from features written past the import - and says
+     * whether that raised any maximum.
+     */
+    public boolean fold(@NotNull ProjectMaximumIntensities other) {
+        boolean raised = false;
+        for (Map.Entry<Long, Maximum> run : other.runs.entrySet())
+            raised |= runs.computeIfAbsent(run.getKey(), id -> new Maximum()).fold(run.getValue());
+        if (other.featuresWithoutRun && !featuresWithoutRun) {
+            featuresWithoutRun = true;
+            raised = true;
+        }
+        raised |= global.fold(other.global);
+        return raised;
     }
 
     /** The runs whose maximum is higher here than in {@code earlier}, in either measure. */
