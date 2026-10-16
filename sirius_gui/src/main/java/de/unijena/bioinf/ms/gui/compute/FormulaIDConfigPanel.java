@@ -19,6 +19,7 @@
 
 package de.unijena.bioinf.ms.gui.compute;
 
+import de.unijena.bioinf.ChemistryBase.ms.ft.model.IsotopeMs2Settings.Strategy;
 import de.unijena.bioinf.ms.frontend.subtools.sirius.SiriusOptions;
 import de.unijena.bioinf.ms.gui.SiriusGui;
 import de.unijena.bioinf.ms.gui.utils.TextHeaderBoxPanel;
@@ -46,8 +47,6 @@ public class FormulaIDConfigPanel extends SubToolConfigPanelAdvancedParams<Siriu
 
     protected JSpinner candidatesSpinner, candidatesPerIonSpinner, treeTimeout, comoundTimeout, mzHeuristic, mzHeuristicOnly;
     protected JCheckBox isotopeSettingsFilter, enforceElGordo;
-
-    public enum Strategy {IGNORE, SCORE} //todo remove if Filter is implemented
 
     protected JComboBox<Strategy> ms2IsotpeSetting;
 
@@ -87,7 +86,7 @@ public class FormulaIDConfigPanel extends SubToolConfigPanelAdvancedParams<Siriu
             ms2IsotpeSetting = makeParameterComboBox("IsotopeMs2Settings", Strategy.class);
 
             if (hasMs2)
-                smallParameters.addNamed("MS/MS isotope scorer", ms2IsotpeSetting);
+                smallParameters.addNamed("MS/MS isotope handling", ms2IsotpeSetting);
 
             candidatesSpinner = makeIntParameterSpinner("NumberOfCandidates", 1, 10000, 1);
             smallParameters.addNamed("Candidates stored", candidatesSpinner);
@@ -146,7 +145,7 @@ public class FormulaIDConfigPanel extends SubToolConfigPanelAdvancedParams<Siriu
         try {
             ms2IsotpeSetting.setSelectedItem(Strategy.valueOf(isotopeMs2Setting));
         } catch (IllegalArgumentException e) {
-            throw new RuntimeException("Could not parse MS/MS isotope scorer " + isotopeMs2Setting + ".");
+            throw new RuntimeException("Could not parse MS/MS isotope handling strategy " + isotopeMs2Setting + ".");
         }
 
         candidatesSpinner.setValue(Integer.parseInt(preset.get("NumberOfCandidates")));
