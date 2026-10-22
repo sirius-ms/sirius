@@ -42,6 +42,7 @@ import it.unimi.dsi.fastutil.Pair;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -305,16 +306,36 @@ public class WebWithCustomDatabase {
      * @param dbs data sources to include
      */
     public Pair<Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>, Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>> getAllMergedSpectra(Collection<CustomDataSources.Source> dbs) {
+        return getAllMergedSpectra(dbs, null);
+    }
+
+    /**
+     * Provides all MergedReferenceSpectrum of one ion mode grouped by datasource
+     * @param dbs data sources to include
+     * @param positive the positive ion mode, else the negative one
+     */
+    public Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> getAllMergedSpectraByPolarity(Collection<CustomDataSources.Source> dbs, boolean positive) {
+        Pair<Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>, Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>> spectra = getAllMergedSpectra(dbs, positive);
+        return positive ? spectra.left() : spectra.right();
+    }
+
+    /**
+     * Provides the MergedReferenceSpectrum of the requested ion modes (positive ion mode -> left, negative ion mode ->
+     * right) grouped by datasource, in one pass over the libraries. The side of an ion mode not requested stays empty.
+     * @param dbs data sources to include
+     * @param positive true for the positive ion mode only, false for the negative only, null for both
+     */
+    public Pair<Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>, Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>> getAllMergedSpectra(Collection<CustomDataSources.Source> dbs, @Nullable Boolean positive) {
         final Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> spectraPos = new HashMap<>();
         final Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> spectraNeg = new HashMap<>();
         dbs.stream().filter(CustomDataSources.Source::isCustomSource).forEach(db ->
                 asCustomDB(db).toSpectralLibrary().ifPresent(specLib -> {
                     try {
                         specLib.forEachMergedSpectrum(s -> {
-                            if (s.getPrecursorIonType().isPositive())
-                                spectraPos.computeIfAbsent(db, k -> new ArrayList<>()).add(s);
-                            else
-                                spectraNeg.computeIfAbsent(db, k -> new ArrayList<>()).add(s);
+                            boolean isPositive = s.getPrecursorIonType().isPositive();
+                            if (positive != null && positive != isPositive)
+                                return;
+                            (isPositive ? spectraPos : spectraNeg).computeIfAbsent(db, k -> new ArrayList<>()).add(s);
                         });
                     } catch (IOException e) {
                         throw new RuntimeException(e);

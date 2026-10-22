@@ -3,12 +3,9 @@ package de.unijena.bioinf.ms.frontend.subtools.spectra_search;
 import de.unijena.bioinf.chemdb.WebWithCustomDatabase;
 import de.unijena.bioinf.chemdb.custom.CustomDataSources;
 import de.unijena.bioinf.spectraldb.entities.MergedReferenceSpectrum;
-import it.unimi.dsi.fastutil.Pair;
 import lombok.Getter;
-import org.apache.commons.lang3.time.StopWatch;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +15,9 @@ public class SpectraCache {
     private final @NotNull WebWithCustomDatabase chemDB;
     @Getter
     private final @NotNull List<CustomDataSources.Source> selectedDbs;
-    private volatile Pair<Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>, Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>> mergedSpectra;
+    // per ion mode, loaded on first use: a job is in practice of one polarity, so the other half stays unloaded
+    private volatile Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> mergedSpectraPositive;
+    private volatile Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> mergedSpectraNegative;
 
     public SpectraCache(@NotNull WebWithCustomDatabase chemDB) {
         this(chemDB, CustomDataSources.getAllSelectableDbs());
@@ -29,16 +28,21 @@ public class SpectraCache {
         this.selectedDbs = selectedDbs;
     }
 
-    Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> getAllMergedSpectra(int ionmode) throws IOException {
-        if (mergedSpectra == null) {
+    Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> getAllMergedSpectra(int ionmode) {
+        boolean positive = ionmode > 0;
+        Map<CustomDataSources.Source, List<MergedReferenceSpectrum>> spectra = positive ? mergedSpectraPositive : mergedSpectraNegative;
+        if (spectra == null) {
             synchronized (this) {
-                if (mergedSpectra == null){
-                    Pair<Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>, Map<CustomDataSources.Source, List<MergedReferenceSpectrum>>> tmppair =
-                            chemDB.getAllMergedSpectra(selectedDbs);
-                    mergedSpectra = Pair.of(Collections.unmodifiableMap(tmppair.left()), Collections.unmodifiableMap(tmppair.right()));
+                spectra = positive ? mergedSpectraPositive : mergedSpectraNegative;
+                if (spectra == null) {
+                    spectra = Collections.unmodifiableMap(chemDB.getAllMergedSpectraByPolarity(selectedDbs, positive));
+                    if (positive)
+                        mergedSpectraPositive = spectra;
+                    else
+                        mergedSpectraNegative = spectra;
                 }
             }
         }
-        return ionmode > 0 ? mergedSpectra.left() : mergedSpectra.right();
+        return spectra;
     }
 }
