@@ -29,6 +29,7 @@ import de.unijena.bioinf.sirius.ProcessedPeak;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -63,19 +64,18 @@ public class Ms2IsotopePeakResolver {
 
         final List<ProcessedPeak> mergedPeaks = input.getMergedPeaks();
         final RawMs2IsotopeFlags.Flag[] verdicts = new RawMs2IsotopeFlags.Flag[mergedPeaks.size()];
-        final double[] monoisotopicMasses = new double[mergedPeaks.size()];
+        final ProcessedPeak[] partners = new ProcessedPeak[mergedPeaks.size()];
         final int[] offsets = new int[mergedPeaks.size()];
         for (int k = 0; k < mergedPeaks.size(); ++k) {
-            resolveOnePeak(flags, mergedPeaks.get(k), k, verdicts, monoisotopicMasses, offsets);
+            resolveOnePeak(flags, mergedPeaks, input, k, verdicts, partners, offsets);
         }
 
         final Ms2IsotopePatternCandidates candidates = new Ms2IsotopePatternCandidates();
         final Set<ProcessedPeak> removable = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int k = 0; k < mergedPeaks.size(); ++k) {
-            if (verdicts[k] == null || verdicts[k] == RawMs2IsotopeFlags.Flag.NONE) continue;
+            if (verdicts[k] == RawMs2IsotopeFlags.Flag.NONE || partners[k] == null) continue;
             final ProcessedPeak peak = mergedPeaks.get(k);
-            final ProcessedPeak monoisotopic = findPeak(mergedPeaks, monoisotopicMasses[k], input);
-            if (monoisotopic == null || monoisotopic == peak) continue;
+            final ProcessedPeak monoisotopic = partners[k];
             final boolean remove = verdicts[k] == RawMs2IsotopeFlags.Flag.ISOTOPE
                     && peak != input.getParentPeak();
             candidates.add(monoisotopic, monoisotopic.getRelativeIntensity(),
@@ -87,38 +87,55 @@ public class Ms2IsotopePeakResolver {
         if (!removable.isEmpty()) mergedPeaks.removeIf(removable::contains);
     }
 
-    /** The verdict a merged peak inherits from its raw peaks, weighted by their intensity. */
-    private void resolveOnePeak(RawMs2IsotopeFlags flags, ProcessedPeak peak, int index,
-                                RawMs2IsotopeFlags.Flag[] verdicts, double[] monoisotopicMasses, int[] offsets) {
-        double isotopeWeight = 0d, ambiguousWeight = 0d, noneWeight = 0d, monoisotopicSum = 0d, offsetSum = 0d;
+    /**
+     * The verdict a merged peak inherits from its raw peaks, weighted by their intensity, and the partner it
+     * belongs to.
+     *
+     * <p>Scans may name different partners for the same peak - +1 of one peak in one scan, the 37Cl +2 of another
+     * in the next. The partner is therefore chosen, not averaged: each raw peak's partner is looked up among the
+     * merged peaks, and the one carrying the most flagged intensity wins, with its own offset. An average of two
+     * partner masses lies between them, on no peak, and the isotope peak was then kept as a fragment.
+     */
+    private void resolveOnePeak(RawMs2IsotopeFlags flags, List<ProcessedPeak> mergedPeaks, ProcessedInput input,
+                                int index, RawMs2IsotopeFlags.Flag[] verdicts, ProcessedPeak[] partners,
+                                int[] offsets) {
+        final ProcessedPeak peak = mergedPeaks.get(index);
+        double isotopeWeight = 0d, ambiguousWeight = 0d, noneWeight = 0d;
+        // per candidate partner: {flagged weight, weighted sum of offsets}
+        final Map<ProcessedPeak, double[]> partnerWeights = new IdentityHashMap<>();
         for (MS2Peak original : peak.getOriginalPeaks()) {
             final RawMs2IsotopeFlags.ScanFlags scan = flags.getScanFlags(original.getSpectrum());
             if (scan == null) continue;
             final int position = scan.indexOf(original.getMz());
             if (position < 0) continue;
             final double weight = Math.max(original.getIntensity(), 1e-12);
-            switch (scan.getFlag(position)) {
-                case ISOTOPE:
-                    isotopeWeight += weight;
-                    monoisotopicSum += weight * scan.getMonoisotopicMass(position);
-                    offsetSum += weight * scan.getOffset(position);
-                    break;
-                case AMBIGUOUS:
-                    ambiguousWeight += weight;
-                    monoisotopicSum += weight * scan.getMonoisotopicMass(position);
-                    offsetSum += weight * scan.getOffset(position);
-                    break;
-                default:
-                    noneWeight += weight;
+            final RawMs2IsotopeFlags.Flag flag = scan.getFlag(position);
+            if (flag == RawMs2IsotopeFlags.Flag.NONE) {
+                noneWeight += weight;
+                continue;
             }
+            if (flag == RawMs2IsotopeFlags.Flag.ISOTOPE) isotopeWeight += weight;
+            else ambiguousWeight += weight;
+            final ProcessedPeak partner = findPeak(mergedPeaks, scan.getMonoisotopicMass(position), input);
+            if (partner == null || partner == peak) continue;
+            final double[] partnerWeight = partnerWeights.computeIfAbsent(partner, key -> new double[2]);
+            partnerWeight[0] += weight;
+            partnerWeight[1] += weight * scan.getOffset(position);
         }
         final double flagged = isotopeWeight + ambiguousWeight;
         if (flagged <= 0) {
             verdicts[index] = RawMs2IsotopeFlags.Flag.NONE;
             return;
         }
-        monoisotopicMasses[index] = monoisotopicSum / flagged;
-        offsets[index] = (int) Math.round(offsetSum / flagged);
+        double heaviest = 0d;
+        for (Map.Entry<ProcessedPeak, double[]> entry : partnerWeights.entrySet()) {
+            final double[] partnerWeight = entry.getValue();
+            if (partnerWeight[0] > heaviest) {
+                heaviest = partnerWeight[0];
+                partners[index] = entry.getKey();
+                offsets[index] = (int) Math.round(partnerWeight[1] / partnerWeight[0]);
+            }
+        }
         // an outright isotope verdict needs a clear majority of the intensity AND no scan calling it a fragment
         if (isotopeWeight > ambiguousWeight && isotopeWeight > noneWeight) {
             verdicts[index] = noneWeight > 0 ? RawMs2IsotopeFlags.Flag.AMBIGUOUS : RawMs2IsotopeFlags.Flag.ISOTOPE;

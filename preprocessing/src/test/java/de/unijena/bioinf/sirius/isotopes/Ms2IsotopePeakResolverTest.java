@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -28,6 +30,7 @@ public class Ms2IsotopePeakResolverTest {
 
     private static final double C13 = 1.0033548378;
     private static final double HYDROGEN = 1.00782503207;
+    private static final double CL37 = 1.9970499425;
     private static final double PRECURSOR = 900.0;
 
     private static MutableMs2Spectrum scan(double... mzIntensity) {
@@ -94,6 +97,31 @@ public class Ms2IsotopePeakResolverTest {
     @Test
     public void aPatternHasOneMemberPerOffsetAtTightTolerance() {
         assertOneMemberPerOffset(3.0);
+    }
+
+    /**
+     * One peak, certainly an isotope peak in both scans, but of different partners: +1 of one peak in the first
+     * scan, the 37Cl +2 of another in the second. Averaging the two partner masses lands between them, on no
+     * peak at all, and the peak then stayed in the spectrum as a fragment - under FILTER too.
+     */
+    @Test
+    public void aPeakWithDifferentPartnersPerScanGoesToTheHeavierOne() {
+        double peak = 301.10;
+        double plusOnePartner = peak - C13, chlorinePartner = peak - CL37;
+        ProcessedInput input = preprocess(null,
+                scan(plusOnePartner, 100.0, peak, 10.0),
+                scan(chlorinePartner, 100.0, peak, 30.0));
+        assertNull(peakAt(input.getMergedPeaks(), peak),
+                "every scan calls it a certain isotope peak, so it must leave the spectrum" + describe(input));
+        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
+        assertNotNull(candidates, describe(input));
+        List<Ms2IsotopePatternCandidates.Member> pattern =
+                candidates.getPattern(peakAt(input.getMergedPeaks(), chlorinePartner));
+        assertEquals(1, pattern.size(), "recorded on the partner carrying more of its intensity" + describe(input));
+        assertEquals(peak, pattern.get(0).getMass(), 0.0015);
+        assertEquals(2, pattern.get(0).getOffset(), "with that partner's offset, not an average" + describe(input));
+        assertTrue(candidates.getPattern(peakAt(input.getMergedPeaks(), plusOnePartner)).isEmpty(),
+                "and on that partner only" + describe(input));
     }
 
     private static void assertOneMemberPerOffset(Double ms2Ppm) {
