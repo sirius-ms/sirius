@@ -186,21 +186,9 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
      *
      * <p>Dropping that constant leaves the plain log-likelihood of the MS2 intensity distribution, shifted so its
      * maximum is zero: an assignment whose intensity is nothing like the prediction is scored down, and one that
-     * merely agrees contributes nothing - while contributing nothing when
-     * it merely agrees. The positive side is already carried by the mass term.
+     * merely agrees contributes nothing. The positive side is carried by the chance-hit bonus on the mass.
      */
     public static final boolean MS2_ISOTOPE_INTENSITY_PENALTY_ONLY = true;
-
-    /** How many of the most intense candidate peaks the per-spectrum contamination test looks at. */
-    private static final int TOP_PEAKS_TO_JUDGE = 5;
-    /** Below this many candidate peaks there is no intensity trend to read, so unanimity is required instead. */
-    private static final int MIN_PEAKS_TO_JUDGE = 2;
-    /**
-     * Share of the most intense candidate peaks that must carry an isotope pattern for the spectrum to count as
-     * contaminated. Measured separation is wide (enveda 0.944 / Athens 0.642 versus gnps 0.124 / msnlib 0.072),
-     * so the exact value is not critical; 0.6 sits in the empty region between the two regimes.
-     */
-    private static final double CONTAMINATION_THRESHOLD = 0.6;
 
     @Override
     public void initializePlugin(PluginInitializer initializer) {
@@ -501,13 +489,6 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
         return offsets;
     }
 
-    /** Whether a pattern has a peak at every offset from 0 up to its highest, i.e. no gaps. */
-    private static boolean isContiguous(SimpleSpectrum pattern) {
-        final int[] offsets = nominalOffsets(pattern);
-        for (int k = 0; k < offsets.length; ++k) if (offsets[k] != k) return false;
-        return true;
-    }
-
     public static class IntroduceIsotopeLosses {
 
         private final FGraph graph;
@@ -719,10 +700,9 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
             // PENALTIES, capped at 0 for a perfect match. Tightening their sigma cannot make the mass
             // evidence count for more - it only punishes deviation harder and suppresses patterns. Tried it
             // (a 0.22 multiplier on the difference term, matching the measured ~1.1 ppm step sigma) and
-            // detections FELL from 1,414 to 1,365 of 4,722 compounds. The term that can actually admit a
-            // pattern is NormalDistributedIntensityScorer, whose value is a probability DENSITY and so may
-            // exceed 1. Any attempt to raise recall has to go through that term or through the
-            // missing-peak penalty below, not through these two.
+            // detections FELL from 1,414 to 1,365 of 4,722 compounds. The one positive term is the chance-hit
+            // bonus further down.
+            //
             // NO INTENSITY-DEPENDENT MASS TOLERANCE IN MS2. The MS1 default widens the mass sd up to threefold for
             // peaks below 1% of their monoisotopic partner ({0.2, 0.1, 0.01} -> {1, 2, 3}), and applies it to BOTH
             // mass scorers so the effect compounds.
@@ -774,17 +754,13 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
                 for (int k = 0; k < scores.length; ++k) scores[k] -= monoisotopicMassScore;
             }
             massdifScorer.score(scores, measured, simulated, max, input.getExperimentInformation());
-            // The intensity term is scored SEPARATELY so it can be weighted. Its log-odds reference,
-            // sigma_ref = 2*m*sigmaR + 2*sigmaA, depends only on the MEASURED intensity, never on the candidate
-            // formula - so in MS1, where every candidate is scored against the same measured pattern, the whole
-            // odds contribution is a constant shift that cancels in the ranking. It is inert there by
-            // construction. In MS2 it is NOT, because different candidates fold different NUMBERS of peaks, so an
-            // inert normaliser becomes a reward of 2 to 4 nats per folded peak - and that reward cannot be reduced
-            // by the sigmas, since the reference is denominated in them (sigma_ref/sigma is always in [2, 2*sqrt2],
-            // making the whole expression scale-invariant).
-            // Measured against a sigma-FREE null - the intensity distribution of peaks that sit at an isotope
-            // position but fail an exact-mass check - the observation is worth about +0.36 nats at +1 and +1.13 at
-            // +2, against the +2.24 / +2.10 the current construction awards.
+            // The intensity term is a pure PENALTY here (MS2_ISOTOPE_INTENSITY_PENALTY_ONLY): zero when the
+            // measured intensity matches the prediction, negative when it does not. The ordinary log-odds form is
+            // inert in MS1, where its reference depends only on the measured intensity and so shifts every
+            // candidate alike. In MS2 different candidates fold different NUMBERS of peaks, which turns that
+            // reference into a reward of 2 to 4 nats per folded peak that no choice of sigma removes. Measured
+            // against a sigma-free null - peaks at an isotope position that fail an exact-mass check - an
+            // observed intensity is worth only about +0.36 nats at +1 and +1.13 at +2.
             final double[] intensityScores = new double[measured.size()];
             normal.score(intensityScores, measured, simulated, max, input.getExperimentInformation());
             for (int k = 0; k < scores.length; ++k)
@@ -802,39 +778,24 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
             // Penalising incompleteness here penalises the normal case, so the term is omitted rather than
             // retuned.
 
-            // Turn the MASS terms into log-ODDS as well.
+            // THE CHANCE-HIT BONUS, the only positive term. Without one, the isotope reading of a peak could only
+            // ever subtract and never win against explaining the same peak as a fragment - measured recall
+            // against an independent co-occurrence oracle was 3% on ambiguous peaks and 8% on unexplainable ones.
             //
-            // MassDeviationScorer and MassDifferenceDeviationScorer return log(probability), so they are pure
-            // penalties: capped at 0 for a perfect match, negative otherwise. NormalDistributedIntensityScorer
-            // already corrects for this itself (LOGODDS = true), but the mass terms did not. A term that can
-            // only ever be negative cannot make the isotope interpretation WIN against explaining the same
-            // peak as a fragment - it can only ever subtract - and that is what kept the mechanism from firing:
-            // measured recall against an independent co-occurrence oracle was 3% on ambiguous peaks and 8% on
-            // unexplainable ones, at 86-94% precision. Tightening the sigma (the naive way to strengthen the
-            // mass evidence) made it worse, not better, dropping detections from 1,414 to 1,365 of 4,722
-            // compounds - because it deepens the penalty instead of raising the reward.
+            // The null hypothesis is that the peak landed at the predicted isotope position by chance. A chance
+            // peak is uniform over the allowed mass window, so it lands within ~sigma of the prediction with
+            // probability sigma/window, which gives a bonus of log(window/sigma) per isotope peak. `scores` is
+            // CUMULATIVE - scores[k] is the score for deciding the first k peaks are isotopes - so peak k carries
+            // k times the bonus.
             //
-            // The null hypothesis to score against is that the peak landed at the theoretical isotope position
-            // by chance. A chance peak is uniform over the allowed mass window, so it lands within ~sigma of
-            // the prediction with probability sigma/window, giving a per-peak bonus of log(window/sigma). With
-            // the measured step sigma (~1.1 ppm over 60,571 oracle-confirmed isotope peaks, and 1.05/1.24 ppm
-            // for 37Cl/81Br-dominated +2 peaks) against a 10 ppm window that is ~2.2 nats per isotope peak.
-            // `scores` is CUMULATIVE - scores[k] is the score for deciding the first k peaks are isotopes - so
-            // peak k carries k times the bonus.
-            // The sigma used here is MS2_ISOTOPE_STEP_SIGMA_PPM, NOT MS1MassDeviation.massDifferenceDeviation.
-            // That is deliberate and must stay that way: the configured value is shared with MS1 isotope
-            // scoring, so tightening it there to match this measurement would change MS1 results. Only the
-            // window (which merely bounds where a chance peak could land) is read from the configuration.
-            // THE BONUS MUST USE THE SIGMA THE PEAK IS ACTUALLY JUDGED AGAINST, per peak. Both mass scorers widen
-            // their sd by `dependency` - up to 3x for a peak below 1% of its monoisotopic partner - so a weak peak
-            // was being rewarded for hitting a 2.5 ppm target while being penalized against a 15 ppm one. That
-            // inconsistency was worth +1.39 nats to every weak isotope peak, and weak is what a +2 peak always is.
-            // Measured budget at the edge of the detector's 10 ppm admission window: both mass scorers together can
-            // only reach -0.99 for such a peak (against -4.24 for a strong one), so with a flat +1.39 bonus and the
-            // +2..+4 from the intensity term, NO admitted peak could ever be rejected on mass grounds.
-            // Flooring at 1 inside the log is not a clamp but the correct log-odds: once the effective sigma
-            // reaches the window, a chance peak lands "within sigma" with probability 1, so the mass carries no
-            // information and the bonus is 0 rather than negative.
+            // The window is MS1MassDeviation.allowedMassDeviation (10 ppm). The sigma is the one the mass scorers
+            // above actually judge the peak against - massDifferenceDeviation (5 ppm) times the flat dependency -
+            // floored at MS2_ISOTOPE_STEP_SIGMA_PPM; rewarding a peak for hitting a tighter target than the one it
+            // is penalised against would hand out an unearned bonus. At the defaults that is log(10/5) = 0.69 nats
+            // per peak; see MS2_ISOTOPE_STEP_SIGMA_PPM for why not the measured 1.1 ppm step sigma.
+            //
+            // Flooring at 1 inside the log is the correct log-odds rather than a clamp: once the sigma reaches the
+            // window, a chance peak lands "within sigma" with probability 1 and the mass carries no information.
             final MS1MassDeviation deviations = input.getAnnotationOrDefault(MS1MassDeviation.class);
             double cumulativeChanceHitLogOdds = 0d;
             for (int k = 1; k < scores.length; ++k) {
