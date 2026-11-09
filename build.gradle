@@ -238,14 +238,6 @@ allprojects {
         it.exclude module: 'trove4j'
     }
 
-    //there are some outdated incompatible trove dependencies in some libs.
-    // this is to exclude them and enforce the one we need.
-    configurations {
-        compileClasspath {
-            resolutionStrategy.force libs.trove4j
-        }
-    }
-
     // A test worker that dies without a word - killed by the OOM killer, say - leaves Gradle
     // blocked on its output streams forever, which on CI looks like a silent hang until the job
     // timeout kills it an hour later. Make the worker exit loudly on OOM and bound every test task
