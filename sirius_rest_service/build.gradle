@@ -13,8 +13,6 @@ apply plugin: 'org.springframework.boot'
 apply plugin: 'org.springframework.boot.aot'
 apply plugin: 'application'
 
-ext['jna.version'] = '5.4.0'  //force correct jna version -> springs is not compatible with ilp solver
-
 version = siriusFrontendVersion
 
 dependencies {
