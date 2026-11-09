@@ -23,4 +23,7 @@ dependencies {
     api libs.commonsConfiguration2
     implementation libs.reflections8 //remove for production builds
     testImplementation project(':chemistry_base')
+    api libs.jjobsCore
+    api libs.slf4jApi
+    api libs.commonsLang3
 }

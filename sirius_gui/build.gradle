@@ -61,4 +61,5 @@ dependencies {
 
     // Adds dependency to the Swing UI toolkit integration.
     implementation(jxbrowser.swing)
+    implementation libs.jakartaAnnotationApi
 }

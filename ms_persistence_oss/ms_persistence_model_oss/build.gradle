@@ -25,4 +25,5 @@ dependencies {
     implementation project(':canopus_predict_oss')
     implementation project(':web_service_oss:sirius_web_client')
 
+    implementation libs.jakartaAnnotationApi
 }

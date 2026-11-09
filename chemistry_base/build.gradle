@@ -29,5 +29,15 @@ dependencies {
     api project(':graph_utils_oss')
     //useful UUID creators that make sense and are sortable
     api libs.hypersistenceTsid
+
+    api libs.jjobsCore
+    api libs.slf4jApi
+    api libs.fastutil
+    api libs.commonsLang3
+    api libs.commonsMath3
+    api libs.jacksonDatabind
+    api libs.jacksonAnnotations
+    api libs.swaggerAnnotations
+    implementation libs.jakartaAnnotationApi
 }
 

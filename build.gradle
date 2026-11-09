@@ -189,35 +189,18 @@ allprojects {
             implementation(libs.snappyJava) { because 'the version minio brings has known vulnerabilities' }
         }
 
+        // Only build-time tooling belongs here. Every project gets what is declared in this block, including the
+        // distribution and the published SDK, so a library that code uses goes into the modules that use it.
         compileOnly libs.lombok
         annotationProcessor libs.lombok
 
-        api libs.jetbrainsAnnotations
-        api libs.swaggerAnnotations
-
-        api libs.fastutil
-
-        api libs.commonsLang3
-        api libs.commonsMath3
-        api libs.commonsCompress
-        api libs.commonsIo
-
-        api libs.jacksonDatabind
-        api libs.jacksonAnnotations
-
-        api libs.concurrentLocks
-
-        api libs.jjobsCore
-        api libs.slf4jApi
-
-        implementation libs.jakartaPersistenceApi
-        implementation libs.jakartaAnnotationApi
-
-        implementation libs.jaxbRuntime
+        // nullability annotations, needed to compile only; compileOnlyApi lets consumers see them in our signatures
+        compileOnlyApi libs.jetbrainsAnnotations
 
         // TEST DEPENDENCIES
         testCompileOnly libs.lombok
         testAnnotationProcessor libs.lombok
+        testCompileOnly libs.jetbrainsAnnotations
 
         testImplementation libs.slf4jLog4jOverSlf4j
         testImplementation libs.slf4jJclOverSlf4j

@@ -27,4 +27,6 @@ dependencies {
     implementation libs.zip4j
     implementation libs.zip4jvm
     implementation libs.commonsConfiguration2
+    implementation libs.commonsIo
+    implementation libs.concurrentLocks
 }

@@ -69,4 +69,6 @@ dependencies {
     //test
     testImplementation project(":utils")
 //    testImplementation "com.bright-giant:sirius-test-data:1.0-SNAPSHOT"
+    implementation libs.commonsIo
+    implementation libs.concurrentLocks
 }
