@@ -43,6 +43,7 @@ import de.unijena.bioinf.IsotopePatternAnalysis.util.IntensityDependency;
 import de.unijena.bioinf.ms.annotations.DataAnnotation;
 import de.unijena.bioinf.sirius.MS2Peak;
 import de.unijena.bioinf.sirius.PeakAnnotation;
+import de.unijena.bioinf.sirius.isotopes.ExtractedMs2IsotopePattern;
 import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePatternCandidates;
 import java.util.Map;
 import de.unijena.bioinf.sirius.ProcessedInput;
@@ -446,28 +447,6 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
 
     }
 
-    public static class ExtractedMs2IsotopePattern implements DataAnnotation {
-        protected final SimpleSpectrum pattern;
-        protected final int[] peakIds;
-        protected final double score;
-
-        public ExtractedMs2IsotopePattern(SimpleSpectrum pattern, int[] peakIds) {
-            this(pattern,peakIds,0d);
-        }
-
-        public ExtractedMs2IsotopePattern(SimpleSpectrum pattern, int[] peakIds, double score) {
-            this.pattern = pattern;
-            this.peakIds = peakIds;
-            this.score = score;
-        }
-
-        public Ms2IsotopePattern done(int numberOfPeaks,double score) {
-            final Peak[] peaks = new Peak[numberOfPeaks];
-            for (int k=0; k < numberOfPeaks; ++k) peaks[k] = pattern.getPeakAt(k);
-            return new Ms2IsotopePattern(peaks,score);
-        }
-    }
-
     public static class IsotopicScore implements DataAnnotation  {
         private final double score;
         private final int patternLength;
@@ -633,7 +612,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
                 if (f.getFormula().equals(root) || marker.get(f,IsotopicMarker::isNot).isIsotope())
                     continue;
                 final ExtractedMs2IsotopePattern iso = patterns.get(input.getMergedPeaks().get(f.getPeakId()));
-                if (iso==null || iso.pattern.size()<=1)
+                if (iso==null || iso.size()<=1)
                     continue;
 
                 final double[] scoredPattern = computeAndScorePattern(f, iso, root, f.getFormula(), f.getIonization(), rootPattern);
@@ -645,7 +624,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
                     double scoreForFree = 0d;
                     for (int k=1; k < scoredPattern.length; ++k) {
 
-                        final int peakId = iso.peakIds[k];
+                        final int peakId = iso.getPeakId(k);
                         // case 1: we have to add an synthetic edge, because the isotope peak is also a possible fragment peak
                         if (peakId>=0 && peakid2color.get(peakId)>=0) {
                             // add iso node
@@ -680,7 +659,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
                     }
                     if (peaksForFree>1) {
                         Peak[] pks = new Peak[peaksForFree];
-                        for (int k=0; k < pks.length; ++k) pks[k] = iso.pattern.getPeakAt(k);
+                        for (int k=0; k < pks.length; ++k) pks[k] = iso.getPattern().getPeakAt(k);
                         otherMarker.set(f, new Ms2IsotopePattern(pks, scoreForFree));
                     }
                 }
@@ -725,7 +704,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
             // compared against the theoretical +1 position a full Dalton away, the mass term went to negative
             // infinity, and the pattern was rejected outright. The peak had already been removed from the
             // spectrum by then, so the whole of its evidence was lost.
-            final int[] offsets = nominalOffsets(iso.pattern);
+            final int[] offsets = nominalOffsets(iso.getPattern());
             final int highestOffset = offsets[offsets.length - 1];
 
             // THE FRAGMENT'S PATTERN IS A FOLD OF THE FRAGMENT AND THE LOSS, not the fragment's own pattern.
@@ -762,7 +741,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
             // an annotation. It did not beat this spectrum's own precursor pattern at +1 (median
             // |measured/predicted - 1| of 0.165 against 0.163) and was far worse at +2, because the transmission it
             // averages varies too much between measurements to be one number.
-            final SimpleSpectrum rootByOffset = rootPattern == null ? null : byOffset(rootPattern.pattern);
+            final SimpleSpectrum rootByOffset = rootPattern == null ? null : byOffset(rootPattern.getPattern());
             final FragmentIsotopeGenerator fiso = new FragmentIsotopeGenerator();
             final SimpleSpectrum unnormalizedSimulation;
             if (rootByOffset != null) {
@@ -776,7 +755,7 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
                 unnormalizedSimulation = fiso.simulatePattern(fragment.getFormula(), ion);
             }
             final SimpleSpectrum simulatedByOffset = Spectrums.getNormalizedSpectrum(unnormalizedSimulation, max);
-            final SimpleSpectrum measuredPattern = Spectrums.getNormalizedSpectrum(iso.pattern, max);
+            final SimpleSpectrum measuredPattern = Spectrums.getNormalizedSpectrum(iso.getPattern(), max);
 
             // one entry per measured peak, each paired with the theoretical peak at ITS offset. Truncated where the
             // simulation does not reach that far, which means neither the formula nor the isolation window can
