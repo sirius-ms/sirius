@@ -24,13 +24,13 @@ import de.unijena.bioinf.ChemistryBase.ms.Deviation;
 import de.unijena.bioinf.ChemistryBase.ms.Ms2Experiment;
 import de.unijena.bioinf.ChemistryBase.ms.ft.Ms1IsotopePattern;
 import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
+import de.unijena.bioinf.sirius.isotopes.IsotopePatternInRawMs2Detector;
+import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePeakResolver;
 import de.unijena.bioinf.sirius.merging.HighIntensityMsMsMerger;
 import de.unijena.bioinf.sirius.merging.Ms2Merger;
 import de.unijena.bioinf.sirius.peakprocessor.MergedSpectrumProcessor;
 import de.unijena.bioinf.sirius.peakprocessor.NoiseIntensityThresholdFilter;
 import de.unijena.bioinf.sirius.peakprocessor.NormalizeToSumPreprocessor;
-import de.unijena.bioinf.sirius.isotopes.IsotopePatternInRawMs2Detector;
-import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePeakResolver;
 import de.unijena.bioinf.sirius.peakprocessor.UnmergedSpectrumProcessor;
 import de.unijena.bioinf.sirius.validation.Ms2Validator;
 
@@ -76,7 +76,6 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
         isotopes.annotate(processedInput);
         return processedInput;
     }
-
 
     private void replacePrecursorPeakByIsotopePeak(ProcessedInput input) {
         Ms1IsotopePattern annotation = input.getAnnotation(Ms1IsotopePattern.class, Ms1IsotopePattern::none);

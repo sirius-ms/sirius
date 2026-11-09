@@ -24,13 +24,14 @@ import de.unijena.bioinf.ChemistryBase.ms.MutableMs2Experiment;
 import de.unijena.bioinf.ChemistryBase.ms.MutableMs2Spectrum;
 import de.unijena.bioinf.ChemistryBase.ms.Normalization;
 import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
+import de.unijena.bioinf.sirius.ProcessedInput;
 
 /**
  * If each input spectra is already normalized by its base peak, we renormalize them such that every spectrum sum up to 1.
  */
 public class NormalizeToSumPreprocessor implements UnmergedSpectrumProcessor {
     @Override
-    public void process(de.unijena.bioinf.sirius.ProcessedInput input, MutableMs2Experiment experiment) {
+    public void process(ProcessedInput input, MutableMs2Experiment experiment) {
         if (experiment.getMs2Spectra().size()<=1) return;
         double basePeak = Double.NaN;
         // first: find base peak
