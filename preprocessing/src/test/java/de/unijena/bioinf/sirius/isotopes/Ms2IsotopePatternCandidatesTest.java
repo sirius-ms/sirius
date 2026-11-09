@@ -11,6 +11,7 @@ import java.util.concurrent.Future;
 import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,6 +51,44 @@ public class Ms2IsotopePatternCandidatesTest {
         for (int k = 1; k < members.size(); ++k)
             assertTrue(members.get(k - 1).getMass() < members.get(k).getMass(),
                     "members must be in ascending mass order; the isotope scoring reads them positionally");
+    }
+
+    /**
+     * A monoisotopic peak has exactly one +1 isotopologue. Two peaks claiming the same offset - a 13C peak and a
+     * fragment one hydrogen up, which a tight MS2 tolerance keeps apart - cannot both be it.
+     */
+    @Test
+    public void aCertainMemberDisplacesAnAmbiguousOneAtTheSameOffset() {
+        for (boolean certainFirst : new boolean[]{true, false}) {
+            Ms2IsotopePatternCandidates candidates = new Ms2IsotopePatternCandidates();
+            ProcessedPeak mono = peakAt(600.30, 1.0);
+            Ms2IsotopePatternCandidates.Member certain =
+                    new Ms2IsotopePatternCandidates.Member(601.30335, 0.08, 1, null);
+            Ms2IsotopePatternCandidates.Member ambiguous =
+                    new Ms2IsotopePatternCandidates.Member(601.30783, 0.06, 1, peakAt(601.30783, 0.06));
+            candidates.add(mono, 1.0, certainFirst ? certain : ambiguous);
+            candidates.add(mono, 1.0, certainFirst ? ambiguous : certain);
+            List<Ms2IsotopePatternCandidates.Member> members = candidates.getPattern(mono);
+            assertEquals(1, members.size(), "one member per offset, whatever the order they arrive in");
+            assertSame(certain, members.get(0));
+        }
+    }
+
+    @Test
+    public void ofTwoEquallyCertainMembersTheOneNearerTheStepStays() {
+        for (boolean nearFirst : new boolean[]{true, false}) {
+            Ms2IsotopePatternCandidates candidates = new Ms2IsotopePatternCandidates();
+            ProcessedPeak mono = peakAt(600.30, 1.0);
+            Ms2IsotopePatternCandidates.Member near =
+                    new Ms2IsotopePatternCandidates.Member(600.30 + 1.0033548 + 0.0002, 0.02, 1, peakAt(601.3036, 0.02));
+            Ms2IsotopePatternCandidates.Member far =
+                    new Ms2IsotopePatternCandidates.Member(600.30 + 1.0033548 + 0.0040, 0.08, 1, peakAt(601.3074, 0.08));
+            candidates.add(mono, 1.0, nearFirst ? near : far);
+            candidates.add(mono, 1.0, nearFirst ? far : near);
+            List<Ms2IsotopePatternCandidates.Member> members = candidates.getPattern(mono);
+            assertEquals(1, members.size());
+            assertSame(near, members.get(0), "the mass step decides, not the intensity");
+        }
     }
 
     @Test

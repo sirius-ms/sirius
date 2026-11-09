@@ -104,10 +104,28 @@ public class Ms2IsotopePatternCandidates implements DataAnnotation {
         // Adding is single-threaded (extraction happens once, before any tree job exists) and the lists hold a
         // handful of members, so an insertion sort here costs nothing and makes getPattern a pure read.
         final List<Member> members = patterns.computeIfAbsent(monoisotopicPeak, key -> new ArrayList<>());
+        // A peak has one isotopologue per offset, so two members claiming the same offset cannot both be it. That
+        // happens above m/z ~447 when the MS2 tolerance is below 5 ppm: the merge window no longer swallows a
+        // fragment one hydrogen above a 13C peak, and the admission window takes both. Only membership is decided
+        // here; the displaced peak keeps whatever the resolver decided about its place in the spectrum.
+        for (int k = 0; k < members.size(); ++k) {
+            final Member present = members.get(k);
+            if (present.offset != member.offset) continue;
+            if (!displaces(member, present, monoisotopicPeak.getMass())) return;
+            members.remove(k);
+            break;
+        }
         int index = members.size();
         while (index > 0 && members.get(index - 1).mass > member.mass) --index;
         members.add(index, member);
         monoisotopicIntensities.putIfAbsent(monoisotopicPeak, monoisotopicIntensity);
+    }
+
+    /** A certain member beats an ambiguous one; between two of the same kind, the one nearer the isotope step. */
+    private static boolean displaces(Member challenger, Member present, double monoisotopicMass) {
+        if (challenger.isAmbiguous() != present.isAmbiguous()) return !challenger.isAmbiguous();
+        return IsotopePatternInRawMs2Detector.distanceToIsotopeStep(challenger.mass - monoisotopicMass, challenger.offset)
+                < IsotopePatternInRawMs2Detector.distanceToIsotopeStep(present.mass - monoisotopicMass, present.offset);
     }
 
     /** The monoisotopic peak's intensity on the same scale as its pattern members. */

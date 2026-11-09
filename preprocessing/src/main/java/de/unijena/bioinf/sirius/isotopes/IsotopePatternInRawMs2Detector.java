@@ -407,6 +407,19 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
         return RawMs2IsotopeFlags.Flag.ISOTOPE;
     }
 
+    /**
+     * How far a separation lies from the nearest isotope step this detector accepts at that nominal offset. Beyond
+     * +2 there is no step list, so the distance to that many 13C steps is taken.
+     */
+    public static double distanceToIsotopeStep(double separation, int offset) {
+        if (offset == 1) return Math.abs(separation - PLUS_ONE_STEP);
+        if (offset != 2) return Math.abs(separation - offset * PLUS_ONE_STEP);
+        double best = Double.POSITIVE_INFINITY;
+        for (double step : PLUS_TWO_STEPS_STANDALONE) best = Math.min(best, Math.abs(separation - step));
+        for (double step : PLUS_TWO_STEPS_CHAINED) best = Math.min(best, Math.abs(separation - step));
+        return best;
+    }
+
     /** Whether this separation matches a +2 step that may appear without a +1 peak (chlorine, bromine, sulphur). */
     public static boolean isStandalonePlusTwo(double separation, double upperMass) {
         final double tolerance = STEP_DEVIATION.absoluteFor(upperMass);
