@@ -34,8 +34,6 @@ import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePeakResolver;
 import de.unijena.bioinf.sirius.peakprocessor.UnmergedSpectrumProcessor;
 import de.unijena.bioinf.sirius.validation.Ms2Validator;
 
-import de.unijena.bioinf.ChemistryBase.ms.Deviation;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -69,10 +67,13 @@ public class Ms2Preprocessor extends Ms1Preprocessor {
         mergePeaks(processedInput);
         // must sit between merging and renormalisation: it needs the merged peaks, and it deletes some of them,
         // which changes both the base peak and the peak indices that renormalisation assigns
-        new Ms2IsotopePeakResolver().resolve(processedInput);
+        final Ms2IsotopePeakResolver isotopes = new Ms2IsotopePeakResolver();
+        isotopes.resolve(processedInput);
         renormalizeSpectrum(processedInput);
         postProcessMsMs(processedInput);
         replacePrecursorPeakByIsotopePeak(processedInput);
+        // last: the annotations refer to peaks by index, so no step may remove or re-index peaks after this
+        isotopes.annotate(processedInput);
         return processedInput;
     }
 

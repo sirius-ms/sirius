@@ -94,18 +94,17 @@ public class Ms2MixedIsotopePatternTest {
         return peakAt(peaks, mass) != null;
     }
 
-    private static List<Ms2IsotopePatternCandidates.Member> mixedPattern(ProcessedInput input) {
-        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
-        assertNotNull(candidates, "the guard rail has to open on a measurement this plainly contaminated");
+    private static List<AnnotatedIsotopePattern.Member> mixedPattern(ProcessedInput input) {
+        assertTrue(AnnotatedIsotopePattern.anyAnnotated(input), "the guard rail has to open on a measurement this plainly contaminated");
         ProcessedPeak monoisotopic = peakAt(input.getMergedPeaks(), 300.15);
         assertNotNull(monoisotopic, "the monoisotopic peak is a fragment and must never be removed");
-        return candidates.getPattern(monoisotopic);
+        return AnnotatedIsotopePattern.on(input, monoisotopic);
     }
 
     @Test
     public void aDecidedPeakFollowedByAnAmbiguousOneKeepsBothMembers() {
         ProcessedInput input = preprocess(false);
-        List<Ms2IsotopePatternCandidates.Member> pattern = mixedPattern(input);
+        List<AnnotatedIsotopePattern.Member> pattern = mixedPattern(input);
         assertEquals(2, pattern.size(),
                 "the pattern is two peaks long; recording only the decided one shortens it silently");
         assertEquals(1, pattern.get(0).getOffset(), "members come in ascending mass order");
@@ -117,7 +116,7 @@ public class Ms2MixedIsotopePatternTest {
     @Test
     public void anAmbiguousPeakFollowedByADecidedOneKeepsBothMembers() {
         ProcessedInput input = preprocess(true);
-        List<Ms2IsotopePatternCandidates.Member> pattern = mixedPattern(input);
+        List<AnnotatedIsotopePattern.Member> pattern = mixedPattern(input);
         assertEquals(2, pattern.size(),
                 "a decided peak ABOVE an ambiguous one must not be lost - it is the stronger evidence of the two");
         assertEquals(1, pattern.get(0).getOffset());
@@ -149,7 +148,7 @@ public class Ms2MixedIsotopePatternTest {
         // the graph stage looks the member's peak up by index, so it has to be the object still in the list -
         // a stale copy would point the isotope node at the wrong colour
         ProcessedInput input = preprocess(false);
-        List<Ms2IsotopePatternCandidates.Member> pattern = mixedPattern(input);
+        List<AnnotatedIsotopePattern.Member> pattern = mixedPattern(input);
         ProcessedPeak retained = pattern.get(1).getRetainedPeak();
         assertNotNull(retained);
         assertTrue(input.getMergedPeaks().stream().anyMatch(peak -> peak == retained),

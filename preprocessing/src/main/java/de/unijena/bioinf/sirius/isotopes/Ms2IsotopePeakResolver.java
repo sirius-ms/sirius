@@ -22,6 +22,7 @@ package de.unijena.bioinf.sirius.isotopes;
 
 import de.unijena.bioinf.ChemistryBase.ms.Deviation;
 import de.unijena.bioinf.ChemistryBase.ms.MS2MassDeviation;
+import de.unijena.bioinf.ChemistryBase.ms.ft.model.IsotopeMs2Settings;
 import de.unijena.bioinf.sirius.MS2Peak;
 import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.ProcessedPeak;
@@ -37,11 +38,19 @@ import java.util.Set;
  * scans have been merged.
  *
  * <p>{@link IsotopePatternInRawMs2Detector} judges peaks per scan, while the masses are still exact. This carries
- * those verdicts across to the merged peaks and acts on them. It has to sit between merging and renormalisation:
- * it needs the merged peaks, and it deletes some of them, which moves both the base peak and the indices
- * renormalisation assigns.
+ * those verdicts across to the merged peaks and acts on them, in two calls on the same instance:
+ * <ol>
+ *   <li>{@link #resolve} between merging and renormalisation: it needs the merged peaks, and it deletes some of
+ *       them, which moves both the base peak and the indices renormalisation assigns.</li>
+ *   <li>{@link #annotate} at the very end of preprocessing, once no step removes or re-indexes peaks any more:
+ *       it writes the patterns found as {@link ExtractedMs2IsotopePattern} peak annotations, which refer to peaks
+ *       by index.</li>
+ * </ol>
+ * One instance per ProcessedInput.
  */
 public class Ms2IsotopePeakResolver {
+
+    private final Ms2IsotopePatternCollector patterns = new Ms2IsotopePatternCollector();
 
     /**
      * Carries the per-scan isotope verdicts over to the merged peaks, and takes the definite isotope peaks out of
@@ -78,7 +87,6 @@ public class Ms2IsotopePeakResolver {
                     && mergedPeaks.get(k) != input.getParentPeak();
         }
 
-        final Ms2IsotopePatternCandidates candidates = new Ms2IsotopePatternCandidates();
         final Set<ProcessedPeak> removable = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int k = 0; k < mergedPeaks.size(); ++k) {
             if (verdicts[k] == RawMs2IsotopeFlags.Flag.NONE || partners[k] == null) continue;
@@ -96,13 +104,26 @@ public class Ms2IsotopePeakResolver {
                 monoisotopic = partners[partnerIndex];
             }
             if (monoisotopic == peak || removed[indexOf.get(monoisotopic)]) continue;
-            candidates.add(monoisotopic, monoisotopic.getRelativeIntensity(),
-                    new Ms2IsotopePatternCandidates.Member(peak.getMass(), peak.getRelativeIntensity(),
+            patterns.add(monoisotopic, monoisotopic.getRelativeIntensity(),
+                    new Ms2IsotopePatternCollector.Member(peak.getMass(), peak.getRelativeIntensity(),
                             offset, removed[k] ? null : peak));
             if (removed[k]) removable.add(peak);
         }
-        if (!candidates.isEmpty()) input.setAnnotation(Ms2IsotopePatternCandidates.class, candidates);
         if (!removable.isEmpty()) mergedPeaks.removeIf(removable::contains);
+    }
+
+    /**
+     * Writes the patterns {@link #resolve} found as {@link ExtractedMs2IsotopePattern} peak annotations on their
+     * monoisotopic peaks. Only under {@link IsotopeMs2Settings.Strategy#SCORE}, the one strategy whose fragmentation
+     * tree reads them; FILTER is done once {@link #resolve} has removed the certain isotope peaks.
+     *
+     * <p>Peak annotations are copied with the peaks when a ProcessedInput is cloned, and their peak ids stay valid
+     * because a clone keeps the order and the indices of the peaks - so recalibration, which clones, sees the same
+     * patterns.
+     */
+    public void annotate(ProcessedInput input) {
+        if (input.getAnnotationOrDefault(IsotopeMs2Settings.class).value != IsotopeMs2Settings.Strategy.SCORE) return;
+        patterns.annotate(input);
     }
 
     /**

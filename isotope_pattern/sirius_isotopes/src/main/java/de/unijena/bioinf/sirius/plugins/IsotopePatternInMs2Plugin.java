@@ -26,14 +26,12 @@ import de.unijena.bioinf.ChemistryBase.chem.*;
 import de.unijena.bioinf.ChemistryBase.data.DataDocument;
 import de.unijena.bioinf.ChemistryBase.ms.*;
 import de.unijena.bioinf.ChemistryBase.ms.ft.*;
-import de.unijena.bioinf.ChemistryBase.ms.ft.model.IsotopeMs2Settings;
 import de.unijena.bioinf.ChemistryBase.ms.utils.SimpleMutableSpectrum;
 import de.unijena.bioinf.ChemistryBase.ms.utils.SimpleSpectrum;
 import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
 import de.unijena.bioinf.FragmentationTreeConstruction.computation.SiriusPlugin;
 import de.unijena.bioinf.FragmentationTreeConstruction.computation.scoring.FragmentScorer;
 import de.unijena.bioinf.FragmentationTreeConstruction.computation.scoring.LossScorer;
-import de.unijena.bioinf.IsotopePatternAnalysis.generation.FastIsotopePatternGenerator;
 import de.unijena.bioinf.IsotopePatternAnalysis.generation.FragmentIsotopeGenerator;
 import de.unijena.bioinf.IsotopePatternAnalysis.scoring.MassDeviationScorer;
 import de.unijena.bioinf.IsotopePatternAnalysis.scoring.MassDifferenceDeviationScorer;
@@ -41,17 +39,11 @@ import de.unijena.bioinf.IsotopePatternAnalysis.scoring.NormalDistributedIntensi
 import de.unijena.bioinf.IsotopePatternAnalysis.util.FixedIntensity;
 import de.unijena.bioinf.IsotopePatternAnalysis.util.IntensityDependency;
 import de.unijena.bioinf.ms.annotations.DataAnnotation;
-import de.unijena.bioinf.sirius.MS2Peak;
 import de.unijena.bioinf.sirius.PeakAnnotation;
 import de.unijena.bioinf.sirius.isotopes.ExtractedMs2IsotopePattern;
-import de.unijena.bioinf.sirius.isotopes.Ms2IsotopePatternCandidates;
-import java.util.Map;
 import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.ProcessedPeak;
-import de.unijena.bioinf.sirius.deisotope.TargetedIsotopePatternDetection;
 import gnu.trove.map.hash.TIntIntHashMap;
-import gnu.trove.set.hash.TIntHashSet;
-import org.apache.commons.lang3.Range;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -214,58 +206,6 @@ public class IsotopePatternInMs2Plugin extends SiriusPlugin {
     public void initializePlugin(PluginInitializer initializer) {
         initializer.addLossScorer(new Ms2IsotopePatternScorer());
         initializer.addFragmentScorer(new Ms2IsotopePatternScorer());
-    }
-
-    /**
-     * Turns the verdicts taken before merging into the {@link ExtractedMs2IsotopePattern} annotations the graph
-     * stage consumes.
-     *
-     * <p>Detection itself no longer happens here. It moved to {@code IsotopePatternInRawMs2Detector}, which runs
-     * on the unmerged scans, because a peak's identity as an isotope rests on its distance to another peak and
-     * merging averages peaks within its window: a 13C peak sits only 4.5 mDa below a fragment carrying one more
-     * hydrogen, so once the two have been merged neither mass survives. Measured on a large reference corpus,
-     * only 26% of the isotope calls made after merging sat at a clean 13C step, 43% sat between the 13C and
-     * hydrogen positions, and 18% sat on the hydrogen position with no isotope peak present at all.
-     *
-     * <p>What arrives here is therefore already decided per peak, and the two cases are distinguished by whether
-     * a pattern member still owns a merged peak. A member that was removed has no peak and so no colour in the
-     * graph, which lets {@link IntroduceIsotopeLosses} credit its score straight to the monoisotopic fragment
-     * without adding a node. A member judged ambiguous kept its peak and its colour, so the graph offers a
-     * fragment vertex and an isotope node sharing that colour and the tree search takes exactly one.
-     */
-    @Override
-    protected void afterPreprocessing(ProcessedInput input) {
-        if (input.getAnnotation(IsotopeMs2Settings.class, IsotopeMs2Settings::new).value != IsotopeMs2Settings.Strategy.SCORE)
-            return;
-        final Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
-        if (candidates == null || candidates.isEmpty()) return;
-        final PeakAnnotation<ExtractedMs2IsotopePattern> patterns =
-                input.getOrCreatePeakAnnotation(ExtractedMs2IsotopePattern.class);
-        for (Map.Entry<ProcessedPeak, List<Ms2IsotopePatternCandidates.Member>> entry : candidates.getPatterns().entrySet()) {
-            final ProcessedPeak monoisotopic = entry.getKey();
-            final List<Ms2IsotopePatternCandidates.Member> members = candidates.getPattern(monoisotopic);
-            if (members.isEmpty()) continue;
-            final SimpleMutableSpectrum pattern = new SimpleMutableSpectrum();
-            final int[] peakIds = new int[members.size() + 1];
-            // the stored intensity, not the peak's current one: the peaks were renormalised after the members
-            // were read, so reading it back here would put the two on different scales
-            pattern.addPeak(monoisotopic.getMass(), candidates.getMonoisotopicIntensity(monoisotopic));
-            peakIds[0] = monoisotopic.getIndex();
-            for (int k = 0; k < members.size(); ++k) {
-                final Ms2IsotopePatternCandidates.Member member = members.get(k);
-                pattern.addPeak(member.getMass(), member.getIntensity());
-                // -1 marks a peak that is no longer in the spectrum, which is what tells the graph stage it may
-                // be credited for free instead of competing with a fragment interpretation
-                peakIds[k + 1] = member.isAmbiguous() ? member.getRetainedPeak().getIndex() : -1;
-            }
-            patterns.set(monoisotopic, new ExtractedMs2IsotopePattern(new SimpleSpectrum(pattern), peakIds));
-        }
-        // NOTE: deliberately NOT annotating the remaining peaks with a one-peak pattern. That was tried, to
-        // mirror the unconditional annotation the previous detector did, and it disabled the mechanism entirely:
-        // the precursor peak then always carries a pattern, so computeAndScorePattern takes its measured-root
-        // branch with a single peak, every simulated pattern is truncated to length one and rejected, and no
-        // isotope pattern is ever introduced. A missing annotation is the correct signal for "no measured pattern
-        // here"; the call sites that read it are guarded instead.
     }
 
     /**

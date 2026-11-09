@@ -89,12 +89,11 @@ public class Ms2StandaloneHalogenIsotopeTest {
         return peaks.stream().filter(peak -> Math.abs(peak.getMass() - mass) < 0.002).findFirst().orElse(null);
     }
 
-    private static List<Ms2IsotopePatternCandidates.Member> patternOn190(ProcessedInput input) {
-        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
-        assertNotNull(candidates, "the guard rail has to open on a measurement this plainly contaminated");
+    private static List<AnnotatedIsotopePattern.Member> patternOn190(ProcessedInput input) {
+        assertTrue(AnnotatedIsotopePattern.anyAnnotated(input), "the guard rail has to open on a measurement this plainly contaminated");
         ProcessedPeak monoisotopic = peakAt(input.getMergedPeaks(), 190.04);
         assertNotNull(monoisotopic, "the monoisotopic peak is a fragment and must never be removed");
-        return candidates.getPattern(monoisotopic);
+        return AnnotatedIsotopePattern.on(input, monoisotopic);
     }
 
     @Test
@@ -116,7 +115,7 @@ public class Ms2StandaloneHalogenIsotopeTest {
     @Test
     public void theDeletedPeakIsRecordedOnItsPartnerAtOffsetTwo() {
         ProcessedInput input = preprocess(CL37);
-        List<Ms2IsotopePatternCandidates.Member> pattern = patternOn190(input);
+        List<AnnotatedIsotopePattern.Member> pattern = patternOn190(input);
         assertEquals(1, pattern.size(), "one member - the +1 position holds no measured peak");
         assertEquals(2, pattern.get(0).getOffset(),
                 "and it must be recorded at offset 2, not silently renumbered to 1: the gap is real and the "
@@ -132,7 +131,7 @@ public class Ms2StandaloneHalogenIsotopeTest {
         assertNotNull(peakAt(input.getMergedPeaks(), 190.04 + OFF_ALL_STEPS),
                 "1.5 mDa from bromine and further from chlorine and sulphur is outside the decision window, so "
                         + "mass cannot settle it and the peak has to reach the tree");
-        List<Ms2IsotopePatternCandidates.Member> pattern = patternOn190(input);
+        List<AnnotatedIsotopePattern.Member> pattern = patternOn190(input);
         assertEquals(1, pattern.size());
         assertTrue(pattern.get(0).isAmbiguous(),
                 "and it must be offered to the graph as an isotope reading as well, or the tree has only one "

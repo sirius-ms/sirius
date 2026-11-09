@@ -91,10 +91,9 @@ public class Ms2IsotopeMergingTest {
     @Test
     public void aRemovedIsotopePeakIsRecordedOnItsPartner() {
         ProcessedInput input = preprocess(true);
-        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
-        assertNotNull(candidates, "the patterns have to survive the removal, or the evidence is simply lost");
+        assertTrue(AnnotatedIsotopePattern.anyAnnotated(input), "the patterns have to survive the removal, or the evidence is simply lost");
         ProcessedPeak monoisotopic = peakAt(input.getMergedPeaks(), 200.05);
-        List<Ms2IsotopePatternCandidates.Member> pattern = candidates.getPattern(monoisotopic);
+        List<AnnotatedIsotopePattern.Member> pattern = AnnotatedIsotopePattern.on(input, monoisotopic);
         assertEquals(1, pattern.size());
         assertEquals(200.05 + C13, pattern.get(0).getMass(), 0.002);
         assertEquals(1, pattern.get(0).getOffset());
@@ -115,10 +114,9 @@ public class Ms2IsotopeMergingTest {
         ProcessedInput input = preprocess(true);
         assertTrue(hasPeakAt(input.getMergedPeaks(), 800.40 + UNDECIDABLE),
                 "a peak that could be either must keep its peak, so the tree can still explain it as a fragment");
-        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
-        assertNotNull(candidates);
-        List<Ms2IsotopePatternCandidates.Member> pattern =
-                candidates.getPattern(peakAt(input.getMergedPeaks(), 800.40));
+        assertTrue(AnnotatedIsotopePattern.anyAnnotated(input));
+        List<AnnotatedIsotopePattern.Member> pattern =
+                AnnotatedIsotopePattern.on(input, peakAt(input.getMergedPeaks(), 800.40));
         assertEquals(1, pattern.size(), "and it must also be offered as an isotope reading");
         assertTrue(pattern.get(0).isAmbiguous(),
                 "marked ambiguous, so the graph offers both readings under one colour and the tree picks one");
