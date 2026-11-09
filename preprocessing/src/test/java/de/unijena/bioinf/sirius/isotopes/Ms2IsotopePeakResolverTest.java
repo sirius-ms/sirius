@@ -124,6 +124,36 @@ public class Ms2IsotopePeakResolverTest {
                 "and on that partner only" + describe(input));
     }
 
+    /**
+     * A peak can be ambiguous in one scan, where it may anchor a pattern of its own, and certain in another, whose
+     * stronger intensity makes it a certain isotope peak once merged. It is then removed, and the pattern it
+     * anchored was keyed on a peak no longer in the spectrum - lost to the tree. That pattern belongs one step
+     * further down, to the partner of the removed peak, at the summed offset.
+     */
+    @Test
+    public void aRemovedPeakHandsItsPatternToItsOwnPartner() {
+        double mono = 300.10, plusOne = mono + C13, plusTwo = plusOne + C13;
+        ProcessedInput input = preprocess(null,
+                // a clean +1, and strong: the certain verdict carries the intensity majority after merging
+                scan(mono, 100.0, plusOne, 20.0),
+                // the monoisotopic peak 2 mDa off, so +1 is only ambiguous here and may anchor the +2
+                scan(mono - 0.002, 100.0, plusOne, 5.0, plusTwo, 1.0));
+        Ms2IsotopePatternCandidates candidates = input.getAnnotationOrNull(Ms2IsotopePatternCandidates.class);
+        assertNotNull(candidates, describe(input));
+        for (ProcessedPeak key : candidates.getPatterns().keySet())
+            assertTrue(input.getMergedPeaks().contains(key),
+                    "a pattern keyed on a removed peak is invisible to the tree" + describe(input));
+        // the merged monoisotopic peak takes the mass of either scan, 300.100 or 300.098
+        ProcessedPeak monoPeak = peakAt(input.getMergedPeaks(), mono - 0.001);
+        assertNotNull(monoPeak, describe(input));
+        List<Ms2IsotopePatternCandidates.Member> pattern = candidates.getPattern(monoPeak);
+        assertEquals(2, pattern.size(), describe(input));
+        assertEquals(plusOne, pattern.get(0).getMass(), 0.0015);
+        assertEquals(1, pattern.get(0).getOffset());
+        assertEquals(plusTwo, pattern.get(1).getMass(), 0.0015);
+        assertEquals(2, pattern.get(1).getOffset(), "+1 of a +1 is +2" + describe(input));
+    }
+
     private static void assertOneMemberPerOffset(Double ms2Ppm) {
         double mono = 600.30;
         ProcessedInput input = preprocess(ms2Ppm, scan(mono, 100.0, mono + C13, 8.0, mono + HYDROGEN, 6.0));

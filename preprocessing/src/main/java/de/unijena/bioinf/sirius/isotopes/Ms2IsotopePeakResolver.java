@@ -70,18 +70,36 @@ public class Ms2IsotopePeakResolver {
             resolveOnePeak(flags, mergedPeaks, input, k, verdicts, partners, offsets);
         }
 
+        final Map<ProcessedPeak, Integer> indexOf = new IdentityHashMap<>();
+        final boolean[] removed = new boolean[mergedPeaks.size()];
+        for (int k = 0; k < mergedPeaks.size(); ++k) {
+            indexOf.put(mergedPeaks.get(k), k);
+            removed[k] = verdicts[k] == RawMs2IsotopeFlags.Flag.ISOTOPE && partners[k] != null
+                    && mergedPeaks.get(k) != input.getParentPeak();
+        }
+
         final Ms2IsotopePatternCandidates candidates = new Ms2IsotopePatternCandidates();
         final Set<ProcessedPeak> removable = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int k = 0; k < mergedPeaks.size(); ++k) {
             if (verdicts[k] == RawMs2IsotopeFlags.Flag.NONE || partners[k] == null) continue;
             final ProcessedPeak peak = mergedPeaks.get(k);
-            final ProcessedPeak monoisotopic = partners[k];
-            final boolean remove = verdicts[k] == RawMs2IsotopeFlags.Flag.ISOTOPE
-                    && peak != input.getParentPeak();
+            // A partner that is itself removed as an isotope peak cannot carry a pattern: it is no longer in the
+            // spectrum, so the tree never sees it. It can happen when a peak is ambiguous in one scan - where it
+            // may anchor isotopes of its own - but certain in a stronger one. Its members then belong to ITS
+            // partner, at the summed offset (+1 of a +1 is +2). The step limit guards against a cycle.
+            ProcessedPeak monoisotopic = partners[k];
+            int offset = offsets[k];
+            for (int step = 0; step < mergedPeaks.size(); ++step) {
+                final int partnerIndex = indexOf.get(monoisotopic);
+                if (!removed[partnerIndex]) break;
+                offset += offsets[partnerIndex];
+                monoisotopic = partners[partnerIndex];
+            }
+            if (monoisotopic == peak || removed[indexOf.get(monoisotopic)]) continue;
             candidates.add(monoisotopic, monoisotopic.getRelativeIntensity(),
                     new Ms2IsotopePatternCandidates.Member(peak.getMass(), peak.getRelativeIntensity(),
-                            offsets[k], remove ? null : peak));
-            if (remove) removable.add(peak);
+                            offset, removed[k] ? null : peak));
+            if (removed[k]) removable.add(peak);
         }
         if (!candidates.isEmpty()) input.setAnnotation(Ms2IsotopePatternCandidates.class, candidates);
         if (!removable.isEmpty()) mergedPeaks.removeIf(removable::contains);
