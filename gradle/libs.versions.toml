@@ -1,9 +1,9 @@
 [versions]
 springBoot = "4.0.9"
 springDoc = "3.0.3"
-# springDoc 3.0.3 bundles swagger-ui 5.32.2, whose DOMPurify (3.3.2) has known CVEs; 5.34.0 carries DOMPurify 3.4.16.
+# springDoc 3.0.3 bundles swagger-ui 5.32.2, whose DOMPurify (3.3.2) has known CVEs; 5.34.1 carries DOMPurify 3.4.17.
 # Drop this pin once a springDoc release for our Spring Boot line bundles a newer swagger-ui by itself.
-swaggerUi = "5.34.0"
+swaggerUi = "5.34.1"
 jjobs = "0.14.2"
 cdk = "2.12"
 jetbrainsAnnotations = "26.0.1"
@@ -28,12 +28,16 @@ concurrentLocks = "1.0.0"
 minio = "8.6.0"
 okhttp = "5.1.0"  # matches minio
 bouncycastle = "1.86"  # minio 8.6.0 brings 1.81, which has known vulnerabilities (fixed in 1.85)
+snappy = "1.1.10.12"  # minio 8.6.0 brings 1.1.10.7, which has known vulnerabilities (fixed in 1.1.10.9)
 xz = "1.9"
 zstd = "1.5.7-8"
 googleCloudStorage = "2.68.0"
 zip4j = "2.11.6"
 zip4jvm = "1.8"
 jimfs = "1.3.0"
+# comes in through jimfs, minio, BioTransformer and others; the version they bring (33.4.8) has known vulnerabilities
+guava = "33.7.2-jre"
+mariadb = "3.5.11"  # newer than the Spring Boot BOM manages (3.5.10), which has known vulnerabilities
 therapi = "0.15.0"
 splash = "1.8"
 secureApi = "1.2.1"
@@ -141,8 +145,7 @@ springDataJpa = { group = "org.springframework.data", name = "spring-data-jpa" }
 springDataMongodb = { group = "org.springframework.data", name = "spring-data-mongodb" }
 springBootStarterWebflux = { group = "org.springframework.boot", name = "spring-boot-starter-webflux" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
-# version managed by the Spring Boot BOM, as the MySQL connector it replaces was
-mariadbClient = { group = "org.mariadb.jdbc", name = "mariadb-java-client" }
+mariadbClient = { group = "org.mariadb.jdbc", name = "mariadb-java-client", version.ref = "mariadb" }
 scribejavaApis = { group = "com.github.scribejava", name = "scribejava-apis", version.ref = "scribejava" }
 scribejavaHttpclientOkhttp = { group = "com.github.scribejava", name = "scribejava-httpclient-okhttp", version.ref = "scribejava" }
 ejmlFdense = { group = "org.ejml", name = "ejml-fdense", version.ref = "ejml" }
@@ -186,12 +189,14 @@ trove4j = { group = "net.sf.trove4j", name = "core", version.ref = "trove4j" }
 minio = { group = "io.minio", name = "minio", version.ref = "minio" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+snappyJava = { group = "org.xerial.snappy", name = "snappy-java", version.ref = "snappy" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 zstdJni = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstd" }
 googleCloudStorage = { group = "com.google.cloud", name = "google-cloud-storage", version.ref = "googleCloudStorage" }
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 zip4jvm = { group = "ru.oleg-cherednik.zip4jvm", name = "zip4jvm", version.ref = "zip4jvm" }
 jimfs = { group = "com.google.jimfs", name = "jimfs", version.ref = "jimfs" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 therapiRuntimeJavadoc = { group = "com.github.therapi", name = "therapi-runtime-javadoc", version.ref = "therapi" }
 therapiRuntimeJavadocScribe = { group = "com.github.therapi", name = "therapi-runtime-javadoc-scribe", version.ref = "therapi" }
 splashCore = { group = "edu.ucdavis.fiehnlab.splash", name = "core", version.ref = "splash" }

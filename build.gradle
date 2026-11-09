@@ -178,6 +178,11 @@ allprojects {
         annotationProcessor platform(libs.springBootDependencies)
         testAnnotationProcessor platform(libs.springBootDependencies)
 
+        constraints {
+            // guava comes in through many libraries (jimfs, minio, BioTransformer, ...), none of them with a fixed version
+            implementation(libs.guava) { because 'the versions those libraries bring have known vulnerabilities' }
+        }
+
         compileOnly libs.lombok
         annotationProcessor libs.lombok
 
