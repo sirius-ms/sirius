@@ -69,7 +69,7 @@ dependencies {
     implementation libs.luceneAnalysisCommon
     implementation libs.luceneBackwardCodecs
 
-    // needed to einforce swagger core version that is compatible with springdoc 3
+    // SwaggerConfig uses swagger-core directly; springdoc brings an older version
     implementation libs.swaggerCore
 
     implementation 'org.springframework.boot:spring-boot-starter-security'
