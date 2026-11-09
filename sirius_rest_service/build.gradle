@@ -59,8 +59,6 @@ dependencies {
     testAnnotationProcessor libs.therapiRuntimeJavadocScribe
     ////////////////////////////////////////////////////
 
-    //must match minio version
-    implementation libs.okhttp
     implementation "jakarta.servlet:jakarta.servlet-api"
 
     //todo replace with alternative to finally get rid ob guava
