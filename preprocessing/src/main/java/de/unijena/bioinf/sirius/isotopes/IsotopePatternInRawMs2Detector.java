@@ -258,19 +258,21 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
      * monoisotopic peak per atom, 37Cl 32% and 81Br 97%. Measured over 7,529 reference compounds, a +2 peak far more
      * intense than any element of its precursor allows was the commonest wrong isotope verdict - real fragment pairs
      * whose mass difference happens to sit on the sulphur or chlorine step - and with the possible elements known,
-     * this cap and {@link #PLUS_TWO_INTENSITY_CAP_SULPHUR} would have kept about 540 of 1,530 such peaks that lacked
-     * a +1 peak, 81 of the 103 above 5% of their scan's base peak, while costing one isotope peak the precursor's
-     * formula supports.
+     * this cap and {@link #PLUS_TWO_INTENSITY_CAP_SULPHUR} would have kept back 731 of 2,111 such peaks, 97 of the
+     * 122 above 5% of their scan's base peak, while costing 12 isotope peaks the precursor's formula supports. That
+     * estimate assumes the element detection is right; it was not measured with real detections.
      *
      * @see #standalonePlusTwoCap(ProcessedInput)
      */
     public static final double PLUS_TWO_INTENSITY_CAP_CHLORINE = 1.0;
 
     /**
-     * The +2 cap when neither chlorine nor bromine is possible, which leaves sulphur: four sulphurs and the 13C2
-     * and 18O share of a mid-sized fragment stay below it.
+     * The +2 cap when neither chlorine nor bromine is possible, which leaves sulphur. Only 34S can put a peak on the
+     * standalone step - 13C2 sits 11 mDa above it - and it adds about 4.4% per sulphur, independent of mass: of
+     * 14,699 CHNOPS reference formulas 99% carry at most two sulphurs (0.089), the most carry five. 0.15 covers
+     * three sulphurs, or two with room for the scatter of MS/MS isotope intensities.
      */
-    public static final double PLUS_TWO_INTENSITY_CAP_SULPHUR = 0.2;
+    public static final double PLUS_TWO_INTENSITY_CAP_SULPHUR = 0.15;
 
     /**
      * Highest ratio of a 13C2 or 18O peak to the +1 peak of the same pattern. 13C2 goes with the square of the 13C
