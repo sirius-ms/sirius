@@ -20,19 +20,27 @@
 
 package de.unijena.bioinf.sirius.isotopes;
 
+import de.unijena.bioinf.ChemistryBase.chem.Element;
+import de.unijena.bioinf.ChemistryBase.chem.FormulaConstraints;
+import de.unijena.bioinf.ChemistryBase.chem.MolecularFormula;
+import de.unijena.bioinf.ChemistryBase.chem.PeriodicTable;
 import de.unijena.bioinf.ChemistryBase.ms.Deviation;
 import de.unijena.bioinf.ChemistryBase.ms.MS2MassDeviation;
 import de.unijena.bioinf.ChemistryBase.ms.MutableMs2Experiment;
 import de.unijena.bioinf.ChemistryBase.ms.MutableMs2Spectrum;
 import de.unijena.bioinf.ChemistryBase.ms.ft.model.IsotopeMs2Settings;
+import de.unijena.bioinf.ChemistryBase.ms.ft.model.Whiteset;
 import de.unijena.bioinf.ChemistryBase.ms.utils.SimpleMutableSpectrum;
 import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
 import de.unijena.bioinf.sirius.ProcessedInput;
+import de.unijena.bioinf.sirius.elementdetection.DetectedFormulaConstraints;
 import de.unijena.bioinf.sirius.peakprocessor.UnmergedSpectrumProcessor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Decides, for every peak of every unmerged MS2 scan, whether it is an isotope peak of another peak in the same
@@ -241,6 +249,72 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
      */
     public static final double PLUS_TWO_INTENSITY_CAP = 2.5;
 
+    /**
+     * The +2 cap when chlorine but not bromine is possible: three chlorines predict 0.96, four would need a
+     * fragment far larger than the ones that show such patterns.
+     *
+     * <p>The cap follows the heavy elements the compound may contain, because the three standalone steps lie
+     * within the decision window of each other and only the intensity separates them: 34S adds about 4.5% of the
+     * monoisotopic peak per atom, 37Cl 32% and 81Br 97%. Measured over 7,529 reference compounds, a +2 peak far more
+     * intense than any element of its precursor allows was the commonest wrong isotope verdict - real fragment pairs
+     * whose mass difference happens to sit on the sulphur or chlorine step - and with the possible elements known,
+     * this cap and {@link #PLUS_TWO_INTENSITY_CAP_SULPHUR} would have kept about 540 of 1,530 such peaks that lacked
+     * a +1 peak, 81 of the 103 above 5% of their scan's base peak, while costing one isotope peak the precursor's
+     * formula supports.
+     *
+     * @see #standalonePlusTwoCap(ProcessedInput)
+     */
+    public static final double PLUS_TWO_INTENSITY_CAP_CHLORINE = 1.0;
+
+    /**
+     * The +2 cap when neither chlorine nor bromine is possible, which leaves sulphur: four sulphurs and the 13C2
+     * and 18O share of a mid-sized fragment stay below it.
+     */
+    public static final double PLUS_TWO_INTENSITY_CAP_SULPHUR = 0.2;
+
+    /**
+     * Highest ratio of a 13C2 or 18O peak to the +1 peak of the same pattern. 13C2 goes with the square of the 13C
+     * probability, so even at 60 carbons the +2 peak stays near 0.35 of the +1 peak, and 18O adds little. Measured
+     * on +2 peaks removed at these steps: the ones the precursor's formula rules out sat at a median 1.35 times their
+     * +1 peak, the ones it supports at 0.05, and this cap rejects 87% of the former.
+     */
+    public static final double CHAINED_PLUS_TWO_TO_PLUS_ONE_CAP = 0.5;
+
+    /**
+     * The +2 cap for the standalone steps, from the heavy elements this compound may contain.
+     *
+     * <p>What is possible is known before this detector runs: the formula constraints the MS1 element detection
+     * left, a formula given with the input, and the formula whiteset from database, library or user. When none of
+     * them carries information - MS/MS-only data without a whiteset, where the alphabet is just the fallback - the
+     * cap stays at {@link #PLUS_TWO_INTENSITY_CAP}, since chlorine and bromine may still enter later through the
+     * bottom-up search, which runs on the spectrum this detector produces.
+     */
+    public static double standalonePlusTwoCap(ProcessedInput input) {
+        final Set<Element> possible = new HashSet<>();
+        boolean informed = false;
+        final FormulaConstraints constraints = input.getAnnotationOrNull(FormulaConstraints.class);
+        if (constraints != null) {
+            possible.addAll(constraints.getChemicalAlphabet().getElements());
+            informed = constraints instanceof DetectedFormulaConstraints detected && detected.detectionPerformed;
+        }
+        final Whiteset whiteset = input.getAnnotationOrNull(Whiteset.class);
+        if (whiteset != null && !whiteset.isEmpty()) {
+            informed = true;
+            for (MolecularFormula formula : whiteset.getNeutralFormulas()) possible.addAll(formula.elements());
+            for (MolecularFormula formula : whiteset.getMeasuredFormulas()) possible.addAll(formula.elements());
+            for (MolecularFormula formula : whiteset.getEnforcedNeutralFormulas()) possible.addAll(formula.elements());
+        }
+        final MolecularFormula given = input.getOriginalInput() == null ? null : input.getOriginalInput().getMolecularFormula();
+        if (given != null) {
+            informed = true;
+            possible.addAll(given.elements());
+        }
+        final PeriodicTable table = PeriodicTable.getInstance();
+        if (!informed || possible.contains(table.getByName("Br"))) return PLUS_TWO_INTENSITY_CAP;
+        if (possible.contains(table.getByName("Cl"))) return PLUS_TWO_INTENSITY_CAP_CHLORINE;
+        return PLUS_TWO_INTENSITY_CAP_SULPHUR;
+    }
+
     @Override
     public void process(ProcessedInput input, MutableMs2Experiment experiment) {
         // Detection itself is shared by FILTER and SCORE: both need to know which peaks are isotopes, and they
@@ -260,13 +334,14 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
         // an individual scan with no intense peak at all, and the isolation window is a property of the
         // measurement rather than of one scan
         final List<GuardRailPeak> evidence = new ArrayList<>();
+        final double standaloneCap = standalonePlusTwoCap(input);
         final Deviation deviation = input.getAnnotationOrDefault(MS2MassDeviation.class).allowedMassDeviation;
         for (MutableMs2Spectrum spectrum : experiment.getMs2Spectra()) {
             final SimpleMutableSpectrum byMass = new SimpleMutableSpectrum(spectrum);
             Spectrums.sortSpectrumByMass(byMass);
             if (byMass.size() < 2) continue;
             result.setScanFlags(spectrum, judgeScan(byMass, experiment.getIonMass(), deviation,
-                    globalBasePeak, evidence));
+                    globalBasePeak, standaloneCap, evidence));
         }
 
         result.setIsotopesTransmitted(guardRail(evidence));
@@ -302,7 +377,7 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
      */
     private RawMs2IsotopeFlags.ScanFlags judgeScan(SimpleMutableSpectrum byMass, double precursorMass,
                                                    Deviation deviation, double globalBasePeak,
-                                                   List<GuardRailPeak> evidence) {
+                                                   double standaloneCap, List<GuardRailPeak> evidence) {
         final int size = byMass.size();
         final double[] masses = new double[size];
         final RawMs2IsotopeFlags.Flag[] flags = new RawMs2IsotopeFlags.Flag[size];
@@ -331,16 +406,22 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
             // already flagged by the time it is reached here.
             if (flags[mono] == RawMs2IsotopeFlags.Flag.ISOTOPE) continue;
             boolean plusOneAccepted = false;
+            double plusOneIntensity = 0d;
             for (int upper = mono + 1; upper < size; ++upper) {
                 final double separation = masses[upper] - monoMass;
                 if (separation > 2.02) break;
                 final int nominal = (int) Math.round(separation);
                 if (nominal < 1 || nominal > 2) continue;
                 final RawMs2IsotopeFlags.Flag flag = judgePair(separation, masses[upper], nominal,
-                        byMass.getIntensityAt(upper) / monoIntensity, plusOneAccepted);
+                        byMass.getIntensityAt(upper) / monoIntensity,
+                        plusOneAccepted ? byMass.getIntensityAt(upper) / plusOneIntensity : Double.NaN,
+                        plusOneAccepted, standaloneCap);
                 if (flag == RawMs2IsotopeFlags.Flag.NONE) continue;
                 carriesPartner[mono] = true;
-                if (nominal == 1) plusOneAccepted = true;
+                if (nominal == 1) {
+                    plusOneAccepted = true;
+                    plusOneIntensity = Math.max(plusOneIntensity, byMass.getIntensityAt(upper));
+                }
                 // a peak may fit several partners; a definite verdict is never downgraded to an ambiguous one
                 if (flags[upper] == RawMs2IsotopeFlags.Flag.ISOTOPE) continue;
                 flags[upper] = flag;
@@ -364,10 +445,12 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
 
     /** The per-pair verdict: nearest reading wins, near-ties are left to the tree. */
     private RawMs2IsotopeFlags.Flag judgePair(double separation, double upperMass, int nominal,
-                                              double intensityRatio, boolean plusOneAccepted) {
+                                              double intensityRatio, double ratioToPlusOne,
+                                              boolean plusOneAccepted, double standaloneCap) {
         final double tolerance = STEP_DEVIATION.absoluteFor(upperMass);
         final double admission = ADMISSION_DEVIATION.absoluteFor(upperMass);
         double bestIsotope = Double.POSITIVE_INFINITY;
+        boolean chained = false;
         if (nominal == 1) {
             bestIsotope = Math.abs(separation - PLUS_ONE_STEP);
         } else {
@@ -375,8 +458,13 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
                 bestIsotope = Math.min(bestIsotope, Math.abs(separation - step));
             if (plusOneAccepted) {
                 // a second-order or rare +2 species is only credible as the continuation of a pattern
-                for (double step : PLUS_TWO_STEPS_CHAINED)
-                    bestIsotope = Math.min(bestIsotope, Math.abs(separation - step));
+                for (double step : PLUS_TWO_STEPS_CHAINED) {
+                    final double distance = Math.abs(separation - step);
+                    if (distance < bestIsotope) {
+                        bestIsotope = distance;
+                        chained = true;
+                    }
+                }
             }
         }
         if (bestIsotope > admission) return RawMs2IsotopeFlags.Flag.NONE;
@@ -387,7 +475,11 @@ public class IsotopePatternInRawMs2Detector implements UnmergedSpectrumProcessor
         if (nominal == 1) {
             final double bound = Math.min(1d, upperMass / 12d * PLUS_ONE_RATIO_PER_CARBON * INTENSITY_BOUND_SLACK);
             if (intensityRatio > bound) return RawMs2IsotopeFlags.Flag.NONE;
-        } else if (intensityRatio > PLUS_TWO_INTENSITY_CAP) {
+        } else if (chained) {
+            // a 13C2 or 18O peak goes with the +1 peak below it and stays well under it
+            if (ratioToPlusOne > CHAINED_PLUS_TWO_TO_PLUS_ONE_CAP) return RawMs2IsotopeFlags.Flag.NONE;
+        } else if (intensityRatio > standaloneCap) {
+            // the cap follows the heavy elements this compound may contain, with or without a +1 peak below
             return RawMs2IsotopeFlags.Flag.NONE;
         }
 
