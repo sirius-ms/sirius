@@ -104,6 +104,10 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
     }
 
     public static void main(String[] args) {
+        // SIRIUS configures java.util.logging itself (ApplicationCore, workspace logging.properties) and Spring
+        // logs into it. Without this, Spring Boot would pick a logging system and take over or bypass JUL.
+        // Spring Boot reads this only as a system property, so it cannot go into application.properties.
+        System.setProperty("org.springframework.boot.logging.LoggingSystem", "none");
         System.setProperty("de.unijena.bioinf.sirius.springSupport", "true");
 
         // --- AOT BYPASS for build time scanning aot scanning ---

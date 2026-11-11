@@ -168,6 +168,7 @@ junitPlatformLauncher = { group = "org.junit.platform", name = "junit-platform-l
 mockitoJUnitJupiter = { group = "org.mockito", name = "mockito-junit-jupiter" }
 slf4jLog4jOverSlf4j = { group = "org.slf4j", name = "log4j-over-slf4j" }
 slf4jJclOverSlf4j = { group = "org.slf4j", name = "jcl-over-slf4j" }
+log4jToSlf4j = { group = "org.apache.logging.log4j", name = "log4j-to-slf4j" }
 
 # NOT managed by Spring Boot BOM (Explicit version required)
 jetbrainsAnnotations = { group = "org.jetbrains", name = "annotations", version.ref = "jetbrainsAnnotations" }

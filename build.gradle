@@ -218,6 +218,8 @@ allprojects {
         it.exclude group: "log4j", module: "log4j"
         //replaced by jcl-over-slf4j
         it.exclude group: "commons-logging", module: "commons-logging"
+        //replaced by log4j-to-slf4j, JUL is the only logging backend
+        it.exclude group: "org.apache.logging.log4j", module: "log4j-core"
         it.exclude module: 'trove4j'
 
         // Libraries that come with a dependency but serve only features SIRIUS does not use. Excluded for all
