@@ -6,13 +6,13 @@ springDoc = "3.0.3"
 swaggerUi = "5.34.1"
 jjobs = "0.14.2"
 cdk = "2.12"
-jetbrainsAnnotations = "26.0.1"
+jetbrainsAnnotations = "26.1.0"
 trove4j = "3.1.0"  # DEPRECATED -> use fast util instead
 fastutil = "8.5.12"
 commonsMath = "3.6.1"
 commonsText = "1.12.0"
-commonsCompress = "1.26.2"
-commonsIo = "2.16.1"
+commonsCompress = "1.28.0"
+commonsIo = "2.21.0"
 jdbi = "3.34.0"
 # the -jakarta artifacts: springdoc 3 is built on them, and the plain ones hold the same classes, so mixing both
 # puts every swagger class on the classpath twice
@@ -67,11 +67,10 @@ poi = "5.5.1"
 jmztabm = "1.0.6"
 jbibtex = "1.0.17"
 commonsCollections4 = "4.4"  # todo deprecated, can be removed with old SIRIUS ProjectSpaceManager
-slf4j = "1.7.36"
 jewelcli = "0.8.9"
 liblinear = "1.95"
 libsvm = "3.20"
-jna = "5.4.0"
+jna = "5.10.0"  # what jna-inchi asks for
 scribejava = "8.3.3"
 # Fork of nitrite 4.3.3, see https://github.com/mfleisch/nitrite-java branch sirius-4.3.3. It carries five patches
 # we cannot do without: index keys keep full long precision (stock 4.3.3 folds every number into a double, which makes
@@ -132,7 +131,7 @@ jacksonCore = { group = "com.fasterxml.jackson.core", name = "jackson-core" }
 jacksonJaxrsJsonProvider = { group = "com.fasterxml.jackson.jaxrs", name = "jackson-jaxrs-json-provider" }
 jacksonDatatypeJsr310 = { group = "com.fasterxml.jackson.datatype", name = "jackson-datatype-jsr310" }
 slf4jApi = { group = "org.slf4j", name = "slf4j-api" }
-slf4jJdk14 = { group = "org.slf4j", name = "slf4j-jdk14", version.ref = "slf4j" }
+slf4jJdk14 = { group = "org.slf4j", name = "slf4j-jdk14" }
 commonsLang3 = { group = "org.apache.commons", name = "commons-lang3" }
 commonsCodec = { group = "commons-codec", name = "commons-codec" }
 jakartaPersistenceApi = { group = "jakarta.persistence", name = "jakarta.persistence-api" }
