@@ -27,6 +27,7 @@ import de.unijena.bioinf.auth.AuthServices;
 import de.unijena.bioinf.fingerid.fingerprints.cache.IFingerprinterCache;
 import de.unijena.bioinf.fingerid.fingerprints.cache.NonBlockingIFingerprinterCache;
 import de.unijena.bioinf.ms.frontend.bibtex.BibtexManager;
+import de.unijena.bioinf.ms.frontend.logging.LogFileDefaults;
 import de.unijena.bioinf.ms.frontend.subtools.custom_db.CustomDBPropertyUtils;
 import de.unijena.bioinf.ms.persistence.storage.StorageUtils;
 import de.unijena.bioinf.ms.properties.ConfigType;
@@ -196,6 +197,7 @@ public abstract class ApplicationCore {
                     System.err.println("Could not set logging properties, using default java logging properties and directories");
                     e.printStackTrace();
                 }
+                LogFileDefaults.setDefaultLogFile(logProps, WORKSPACE);
                 measureTime("DONE init logging, START init logging Configs");
 
                 try {
