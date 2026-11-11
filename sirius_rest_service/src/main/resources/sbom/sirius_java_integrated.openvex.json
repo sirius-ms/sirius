@@ -1,0 +1,21 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/sirius-ms/sirius-js-monorepo/vex/sirius_java_integrated/1",
+  "author": "SIRIUS JS monorepo maintainers",
+  "timestamp": "2026-11-10T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "GHSA-w5hq-g745-h8pq",
+        "aliases": ["CVE-2026-41907"]
+      },
+      "products": [
+        { "@id": "pkg:npm/uuid@8.3.2" }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Only react-d3-tree uses uuid, and only v4() without a buf argument. The vulnerable v3/v5/v6 buffer-offset path is never called."
+    }
+  ]
+}
