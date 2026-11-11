@@ -1,0 +1,6 @@
+// S3 storage through MinIO. Not part of the SIRIUS distribution; server-side applications that keep data on S3
+// depend on this module, and BlobStorages finds it through its BlobStorageProvider.
+dependencies {
+    api project(':blob-storage')
+    implementation libs.minio
+}

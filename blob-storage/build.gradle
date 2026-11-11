@@ -4,7 +4,6 @@ allprojects {
 
 dependencies{
     api project(':chemistry_base')
-    implementation libs.minio
     implementation libs.xz
     implementation libs.zstdJni
     implementation libs.commonsCompress

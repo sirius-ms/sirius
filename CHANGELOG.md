@@ -56,6 +56,8 @@
   PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils, JUnit, Netty's HTTP/3 and
   QUIC support with its native library, JFreeChart 1.0.12, Jackson's XML support, FreeHEP's PDF and
   PostScript output, Jasypt and log4j's 1.2 bridge
+- change: SIRIUS no longer ships S3 storage support (MinIO, with Bouncy Castle and snappy-java), which only
+  custom databases on S3 could reach, and those are stored with Nitrite now
 - change: the Java SDK no longer depends on libraries it does not use: fastutil, commons-lang3,
   commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
   Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
