@@ -12,7 +12,6 @@ import de.unijena.bioinf.lcms.trace.Rect;
 import de.unijena.bioinf.ms.persistence.model.core.feature.AlignedFeatures;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.apache.commons.lang3.Range;
-import org.apache.log4j.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

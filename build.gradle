@@ -219,6 +219,24 @@ allprojects {
         //replaced by jcl-over-slf4j
         it.exclude group: "commons-logging", module: "commons-logging"
         it.exclude module: 'trove4j'
+
+        // Libraries that come with a dependency but serve only features SIRIUS does not use. Excluded for all
+        // projects, so the distribution does not ship them.
+        // HTTP/3 transport of reactor-netty (the SDK's web client), with a native QUIC library; SIRIUS uses HTTP/1.1
+        it.exclude group: 'io.netty', module: 'netty-codec-http3'
+        it.exclude group: 'io.netty', module: 'netty-codec-classes-quic'
+        it.exclude group: 'io.netty', module: 'netty-codec-native-quic'
+        // log4j 1.x API brought by CDK's CML support; log4j-over-slf4j provides the same classes
+        it.exclude group: 'org.apache.logging.log4j', module: 'log4j-1.2-api'
+        // jmztabm-api references only two of its annotations, which the JVM skips when they are absent
+        it.exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-xml'
+        // the chart package of ssj, which SIRIUS does not use
+        it.exclude group: 'jfree', module: 'jfreechart'
+        it.exclude group: 'jfree', module: 'jcommon'
+        // PDF and EPS output of cdk-depict, which SIRIUS does not use
+        it.exclude group: 'org.freehep'
+        // encryption of Nitrite documents, which SIRIUS does not use
+        it.exclude group: 'org.jasypt', module: 'jasypt'
     }
 
     // A test worker that dies without a word - killed by the OOM killer, say - leaves Gradle
