@@ -54,6 +54,11 @@
 - fix: on Windows, `sirius.exe` and `sirius-gui.exe` are signed now, not only the installer
 - change: libraries that SIRIUS does not use are no longer shipped: Apache Batik and FOP, the
   PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils and JUnit
+- change: the Java SDK no longer depends on libraries it does not use: fastutil, commons-lang3,
+  commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
+  Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
+  comes only with `sirius-sdk.jjobs`. Projects that use one of these without declaring it have to
+  declare it now (SDK)
 - upgrade: commons-beanutils 1.11.0, Apache POI 5.5.1, zip4j 2.11.6, Bouncy Castle 1.86, Guava 33.7.2,
   snappy-java 1.1.10.12 and MariaDB Connector/J 3.5.11, which fix known vulnerabilities of the versions
   shipped before
