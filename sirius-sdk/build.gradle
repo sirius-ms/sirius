@@ -74,6 +74,7 @@ dependencies {
     api libs.springBootStarterWebflux
     api libs.reactorNettyHttp
     api libs.luceneCore
+    api libs.jacksonDatabind
 }
 
 openApiGenerate {

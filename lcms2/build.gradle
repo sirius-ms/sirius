@@ -61,4 +61,5 @@ dependencies {
     //just for testmain
     implementation libs.picocli
     implementation libs.slf4jJdk14
+    implementation libs.jakartaAnnotationApi
 }

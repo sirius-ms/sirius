@@ -97,7 +97,7 @@ public class MolecularNetwork {
     public MolecularNetwork relabel(Function<String, String> newIndexMapping) {
         final Object2IntMap<String> newMapping = new Object2IntOpenHashMap<>();
         id2index.forEach((key, index) -> {
-            newMapping.put(newIndexMapping.apply(key), index.intValue());
+            newMapping.put(newIndexMapping.apply(key), index);
         });
         return new MolecularNetwork(nodes, newMapping);
     }

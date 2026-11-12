@@ -32,4 +32,6 @@ dependencies {
     api project(':blob-storage')
     api project(':io')
 
+    implementation libs.commonsIo
+    implementation libs.jakartaPersistenceApi
 }

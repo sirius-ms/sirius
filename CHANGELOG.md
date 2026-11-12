@@ -49,13 +49,23 @@
   To reach it from another computer or from outside a container, start it with
   `--address 0.0.0.0` or set the `SERVER_ADDRESS` environment variable (API)
 - upgrade: Spring Boot 4.0.9 with Tomcat 11.0.27, Spring Framework 7.0.10 and Netty 4.2.19, and
-  Swagger UI 5.34.0, which fix known vulnerabilities of the versions shipped before (API)
+  Swagger UI 5.34.1, which fix known vulnerabilities of the versions shipped before (API)
 - upgrade: the bundled Java runtime is 25.0.4.1 on all platforms (GUI, CLI and API)
 - fix: on Windows, `sirius.exe` and `sirius-gui.exe` are signed now, not only the installer
 - change: libraries that SIRIUS does not use are no longer shipped: Apache Batik and FOP, the
-  PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils and JUnit
-- upgrade: commons-beanutils 1.11.0, Apache POI 5.5.1, zip4j 2.11.6 and Bouncy Castle 1.86, which fix
-  known vulnerabilities of the versions shipped before
+  PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils, JUnit, Netty's HTTP/3 and
+  QUIC support with its native library, JFreeChart 1.0.12, Jackson's XML support, FreeHEP's PDF and
+  PostScript output, Jasypt and log4j's 1.2 bridge
+- change: SIRIUS no longer ships S3 storage support (MinIO, with Bouncy Castle and snappy-java), which only
+  custom databases on S3 could reach, and those are stored with Nitrite now
+- change: the Java SDK no longer depends on libraries it does not use: fastutil, commons-lang3,
+  commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
+  Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
+  comes only with `sirius-sdk.jjobs`. Projects that use one of these without declaring it have to
+  declare it now (SDK)
+- upgrade: commons-beanutils 1.11.0, Apache POI 5.5.1, zip4j 2.11.6, Bouncy Castle 1.86, Guava 33.7.2,
+  snappy-java 1.1.10.12 and MariaDB Connector/J 3.5.11, which fix known vulnerabilities of the versions
+  shipped before
 - change: the Windows version bundles a Java runtime without the JDK's development tools (compiler,
   debugger, jshell, jwebserver, jlink), which makes it about 210 MB smaller
 - feature: SIRIUS ships a software bill of materials (`sbom.cdx.json`, CycloneDX) that lists its

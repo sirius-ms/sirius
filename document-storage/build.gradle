@@ -25,17 +25,24 @@ dependencies {
     // no nitrite BOM on purpose: it inherits the Nitrite parent pom's dependency management, which would drag
     // Jackson 3 to the version Nitrite builds against and silently override the one Spring Boot manages for the
     // REST layer. The three artifacts we use are pinned in the version catalog instead.
-    api (libs.nitriteJacksonMapper) {
-        exclude group: 'jakarta.xml.bind', module: 'jakarta.xml.bind-api'
-    }
+    api (libs.nitriteJacksonMapper)
     api (libs.nitriteMvstoreAdapter)
-    api (libs.nitrite) {
-        exclude group: 'jakarta.xml.bind', module: 'jakarta.xml.bind-api'
-    }
+    api (libs.nitrite)
 //    implementation 'org.dizitart:nitrite-rocksdb-adapter'
 
     implementation libs.jakartaValidationApi
     implementation libs.hypersistenceTsid
 
     testImplementation libs.jacksonDatabind
+
+    // document ids are found through jakarta.persistence.Id, so entity classes need it as well
+    api libs.jakartaPersistenceApi
+    api libs.fastutil
+    api libs.slf4jApi
+    api libs.commonsLang3
+    api libs.jacksonDatabind
+    api libs.jacksonAnnotations
+    implementation libs.commonsIo
+    implementation libs.commonsCompress
+    implementation libs.jakartaAnnotationApi
 }

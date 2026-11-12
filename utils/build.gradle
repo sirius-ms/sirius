@@ -25,4 +25,5 @@ dependencies{
 
     //testing
     testImplementation libs.jgraphtCore
+    api libs.fastutil
 }
