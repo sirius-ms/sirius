@@ -428,9 +428,11 @@ def monorepoProp = providers.gradleProperty("siriusJSMonorepo")
 def monorepoLocation = monorepoProp.isPresent() && !monorepoProp.get().isBlank() ? java.nio.file.Path.of(monorepoProp.get()).toAbsolutePath() : project.rootDir.toPath().parent.resolve("sirius-js-monorepo").toAbsolutePath()
 def monorepoJsAppPath = "dist/apps/sirius_java_integrated/"
 def jsAppPath = "src/main/resources/templates/sirius_java_integrated"
-// SBOM + VEX of the web views: shipped as plain resources, deliberately NOT inside the served web views folder.
+// SBOM + OpenVEX of the web views: inputs of the distribution SBOM and VEX (sirius_gui_dist: distSbom, distVex), not
+// resources. This folder belongs to copyJSAppToFrontend, which replaces it as a whole: SIRIUS's own VEX statements are
+// in /sirius.openvex.json.
 def monorepoVexPath = "docs/vex/"
-def sbomPath = "src/main/resources/sbom"
+def sbomPath = "sbom"
 
 tasks.register("copyOpenApiDocsToMonorepo") {
     description "Copies the openapi docs to the sirius-js-monorepo."
@@ -463,10 +465,13 @@ tasks.register("copyJSAppToFrontend") {
             }
             into jsAppPath
         }
-        logger.lifecycle("Copy SBOM and VEX files into '${project.projectDir.toPath().resolve(sbomPath)}'")
+        logger.lifecycle("Copy SBOM and OpenVEX files into '${project.projectDir.toPath().resolve(sbomPath)}'")
         copy {
-            from(monorepoLocation.resolve(monorepoJsAppPath)) { include "sbom.cdx.json" }
-            from(monorepoLocation.resolve(monorepoVexPath)) { include "*.vex.cdx.json", "*.openvex.json" }
+            from(monorepoLocation.resolve(monorepoJsAppPath)) {
+                include "sbom.cdx.json"
+                rename { "sirius_java_integrated.cdx.json" }
+            }
+            from(monorepoLocation.resolve(monorepoVexPath)) { include "*.openvex.json" }
             into sbomPath
         }
     }
