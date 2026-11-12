@@ -68,6 +68,15 @@
   shipped before
 - change: the Windows version bundles a Java runtime without the JDK's development tools (compiler,
   debugger, jshell, jwebserver, jlink), which makes it about 210 MB smaller
+- fix: messages from libraries that log through log4j 2, such as Apache POI and Hibernate Validator,
+  were dropped unless they were errors. All logging - SIRIUS, Spring, Tomcat and every library - now
+  follows the levels set in `logging.properties` in the SIRIUS workspace. log4j-core is no longer
+  shipped (GUI, CLI and API)
+- fix: SIRIUS writes its log file into the workspace it runs with. The location used to be fixed in
+  the default `logging.properties` and was not always updated for a new version - SIRIUS 6.4, for
+  example, wrote its log into `~/.sirius-6.3` - and a workspace set with `SIRIUS_WORKSPACE` never got
+  a log file of its own. A location set in `logging.properties` still takes precedence
+  (GUI, CLI and API)
 - feature: SIRIUS ships a software bill of materials (`sbom.cdx.json`, CycloneDX) that lists its
   libraries, the bundled Java runtime and the helper programs; every release also publishes it
 
