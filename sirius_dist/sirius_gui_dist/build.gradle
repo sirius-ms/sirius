@@ -211,15 +211,18 @@ startScripts {
 
 //###################################### SBOM ##############################################
 // The SBOM of the Java libraries comes from :sirius_rest_service (CycloneDX plugin). The distribution also ships what
-// that SBOM cannot see: the bundled Java runtime, on Windows the .NET ExplorerLicTester of the Agilent MassHunter
-// Explorer integration, and libraries bundled inside other libraries (DOMPurify in the swagger-ui bundle, zlib in the
-// CBC solver natives). distSbom adds them, so that an SBOM-based analysis sees them; the result is shipped as
-// sbom.cdx.json and published with each release.
+// that SBOM cannot see: the web views (JS libraries, their SBOM comes from sirius-js-monorepo with them), the bundled
+// Java runtime, on Windows the .NET ExplorerLicTester of the Agilent MassHunter Explorer integration, and libraries
+// bundled inside other libraries (DOMPurify in the swagger-ui bundle, zlib in the CBC solver natives). distSbom adds
+// them, so that an SBOM-based analysis sees them; the result is shipped as sbom.cdx.json and published with each
+// release.
 tasks.register('distSbom') {
     group = 'distribution'
     description = 'Writes the SBOM of the distribution: the Java libraries plus the bundled runtime and native helpers.'
 
     def appSbom = project(':sirius_rest_service').tasks.named('cyclonedxBom').flatMap { it.jsonOutput }
+    // copied in from sirius-js-monorepo together with the web views (:sirius_rest_service:copyJSAppToFrontend)
+    def webViewSbom = project(':sirius_rest_service').layout.projectDirectory.file('sbom/sirius_java_integrated.cdx.json')
     def appLibDir = tasks.named('extractForLeyden').map { new File(it.outputs.files.singleFile, 'lib') }
     // vendor and version of the runtime as published; an image jlinked from it keeps neither in its release file
     def runtimeRelease = includeRuntime
@@ -229,6 +232,7 @@ tasks.register('distSbom') {
     def sbomFile = layout.buildDirectory.file("sbom/sirius-${version}-${osName}.cdx.json")
 
     inputs.file(appSbom)
+    inputs.file(webViewSbom)
     dependsOn tasks.named('extractForLeyden')
     inputs.dir(appLibDir)
     if (runtimeRelease != null) {
@@ -243,6 +247,26 @@ tasks.register('distSbom') {
         // a different document than the one it is made from, so it gets its own serial number
         bom.serialNumber = "urn:uuid:${UUID.randomUUID()}".toString()
         def components = bom.components as List
+
+        // The web views: their SBOM lists the JS libraries and their dependencies, but no component for the web views
+        // themselves. They become one, which the application depends on and which depends on the top of their graph.
+        def webViews = new groovy.json.JsonSlurper().parse(webViewSbom.asFile)
+        String webViewRef = 'sirius_java_integrated'
+        components << [type       : 'application', 'bom-ref': webViewRef, name: 'sirius_java_integrated',
+                       description: 'Web views of the SIRIUS GUI (sirius-js-monorepo), bundled in sirius_rest_service']
+        components.addAll(webViews.components as List)
+        def webViewDependencies = (webViews.dependencies ?: []) as List
+        def dependedOn = webViewDependencies.collectMany { it.dependsOn ?: [] } as Set
+        def dependencies = (bom.dependencies ?: []) as List
+        dependencies.addAll(webViewDependencies)
+        dependencies << [ref: webViewRef, dependsOn: webViews.components*.'bom-ref'.findAll { !dependedOn.contains(it) }]
+        String appRef = bom.metadata.component.'bom-ref'
+        def appDependencies = dependencies.find { it.ref == appRef }
+        if (appDependencies == null)
+            dependencies << [ref: appRef, dependsOn: [webViewRef]]
+        else
+            appDependencies.dependsOn = ((appDependencies.dependsOn ?: []) as List) + webViewRef
+        bom.dependencies = dependencies
 
         if (runtimeRelease != null) {
             def release = new Properties()
@@ -293,9 +317,65 @@ tasks.register('distSbom') {
         }
         bundled.each { ref, component -> components << ([('bom-ref'): ref.toString()] + component.collectEntries { k, v -> [k, v.toString()] }) }
 
+        // a bom-ref names one component: two with the same one would merge in any tool reading the SBOM
+        def duplicates = components.countBy { it.'bom-ref' }.findAll { ref, count -> count > 1 }.keySet()
+        if (duplicates)
+            throw new GradleException("Components with the same bom-ref in the distribution SBOM: ${duplicates}")
+
         def out = sbomFile.get().asFile
         out.parentFile.mkdirs()
         out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(bom))
+    }
+}
+
+//###################################### VEX ##############################################
+// The vulnerabilities in the SBOM that SIRIUS is not affected by, with the reason, as OpenVEX statements: SIRIUS's own
+// in /sirius.openvex.json, those of the web views come with them from sirius-js-monorepo
+// (:sirius_rest_service, sbom/*.openvex.json). distVex merges them into one document, which is shipped as
+// vex.openvex.json next to sbom.cdx.json and published with each release; the CI vulnerability scan uses the same.
+tasks.register('distVex') {
+    group = 'distribution'
+    description = 'Writes the OpenVEX document of the distribution: the VEX statements of SIRIUS and of its web views.'
+
+    def sources = files("${rootDir}/sirius.openvex.json",
+            project(':sirius_rest_service').fileTree('sbom') { include '*.openvex.json' })
+    def vexFile = layout.buildDirectory.file("sbom/sirius-${version}-${osName}.openvex.json")
+
+    inputs.files(sources)
+    outputs.file(vexFile)
+
+    doLast {
+        String context = 'https://openvex.dev/ns/v0.2.0'
+        def statements = []
+        def timestamps = []
+        sources.files.sort().each { source ->
+            def doc = new groovy.json.JsonSlurper().parse(source)
+            if (doc.'@context' != context)
+                throw new GradleException("${source}: not an OpenVEX document of version ${context}")
+            timestamps << java.time.Instant.parse(doc.timestamp as String)
+            (doc.statements as List).eachWithIndex { statement, i ->
+                if (!statement.vulnerability?.name || !statement.products || !statement.status)
+                    throw new GradleException("${source}: statement ${i} lacks the vulnerability, the products or the status")
+                if (statement.status == 'not_affected' && !statement.justification && !statement.impact_statement)
+                    throw new GradleException("${source}: statement ${i} is not_affected without a justification or impact_statement")
+                // a statement without a timestamp has that of its document, which the merged document does not keep
+                statements << (statement + [timestamp: statement.timestamp ?: doc.timestamp])
+            }
+        }
+
+        // the id is derived from the statements: the same statements make the same document on every platform and build
+        String statementsJson = groovy.json.JsonOutput.toJson(statements)
+        def vex = [
+                '@context': context,
+                '@id'     : "urn:uuid:${UUID.nameUUIDFromBytes(statementsJson.getBytes('UTF-8'))}".toString(),
+                author    : 'Bright Giant GmbH',
+                timestamp : timestamps.max().toString(),
+                version   : 1,
+                statements: statements
+        ]
+        def out = vexFile.get().asFile
+        out.parentFile.mkdirs()
+        out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(vex))
     }
 }
 
@@ -328,6 +408,9 @@ distributions {
             }
             from(tasks.named('distSbom')) {
                 rename { 'sbom.cdx.json' }
+            }
+            from(tasks.named('distVex')) {
+                rename { 'vex.openvex.json' }
             }
             if (includeRuntime) {
                 into('runtime') {
