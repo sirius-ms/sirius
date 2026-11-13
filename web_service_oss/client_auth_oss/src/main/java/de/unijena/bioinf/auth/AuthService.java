@@ -26,8 +26,11 @@ import com.github.scribejava.apis.auth0.Auth0Service;
 import com.github.scribejava.apis.openid.OpenIdOAuth2AccessToken;
 import com.github.scribejava.core.builder.ServiceBuilder;
 import com.github.scribejava.core.builder.api.DefaultApi20;
+import com.github.scribejava.core.exceptions.OAuthException;
+import com.github.scribejava.core.model.OAuth2AccessTokenErrorResponse;
 import com.github.scribejava.core.model.Response;
 import com.github.scribejava.core.oauth.OAuth20Service;
+import com.github.scribejava.core.oauth2.OAuth2Error;
 import com.github.scribejava.core.revoke.TokenTypeHint;
 import com.github.scribejava.httpclient.okhttp.OkHttpHttpClient;
 import de.unijena.bioinf.ChemistryBase.utils.IOFunctions;
@@ -179,6 +182,10 @@ public class AuthService implements IOFunctions.IOConsumer<Request.Builder>, Clo
         } catch (IOException | InterruptedException | ExecutionException e) {
             LoggerFactory.getLogger(getClass()).warn("Error when refreshing access_token with current refresh_token.", e);
             return false;
+        } catch (OAuthException e) {
+            LoggerFactory.getLogger(getClass()).warn("Auth server refused to refresh access_token with current refresh_token.", e);
+            discardIfRejected(e);
+            return false;
         } finally {
             tokenLock.writeLock().unlock();
         }
@@ -244,11 +251,24 @@ public class AuthService implements IOFunctions.IOConsumer<Request.Builder>, Clo
                 }
             } catch (IOException | InterruptedException | ExecutionException e) {
                 throw new LoginException(e);
+            } catch (OAuthException e) {
+                discardIfRejected(e);
+                throw new LoginException(e);
             } finally {
                 tokenLock.writeLock().unlock();
             }
         }
         return token;
+    }
+
+    /**
+     * The auth server answers a refresh token it no longer accepts (expired, revoked or already rotated) with
+     * {@code invalid_grant}. Such a token is dead for good, so it is dropped, which logs the user out. Other errors,
+     * such as an outage of the auth server, keep it for a later retry. Call with the write lock held.
+     */
+    private void discardIfRejected(OAuthException e) {
+        if (e instanceof OAuth2AccessTokenErrorResponse response && response.getError() == OAuth2Error.INVALID_GRANT)
+            setTokens(null);
     }
 
     public void login(String username, String password) throws IOException, ExecutionException, InterruptedException {
