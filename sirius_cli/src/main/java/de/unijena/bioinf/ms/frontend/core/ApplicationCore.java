@@ -19,12 +19,14 @@
 
 package de.unijena.bioinf.ms.frontend.core;
 
+import de.unijena.bioinf.ChemistryBase.fp.MaskedFingerprintVersion;
 import de.unijena.bioinf.ChemistryBase.jobs.SiriusJobs;
 import de.unijena.bioinf.ChemistryBase.utils.FileUtils;
 import de.unijena.bioinf.FragmentationTreeConstruction.computation.tree.TreeBuilderFactory;
 import de.unijena.bioinf.auth.AuthService;
 import de.unijena.bioinf.auth.AuthServices;
 import de.unijena.bioinf.fingerid.fingerprints.cache.IFingerprinterCache;
+import de.unijena.bioinf.fingerid.fingerprints.cache.MaskedIFingerprinterCache;
 import de.unijena.bioinf.fingerid.fingerprints.cache.NonBlockingIFingerprinterCache;
 import de.unijena.bioinf.ms.frontend.bibtex.BibtexManager;
 import de.unijena.bioinf.ms.frontend.logging.LogFileDefaults;
@@ -40,6 +42,7 @@ import de.unijena.bioinf.sirius.SiriusFactory;
 import de.unijena.bioinf.webapi.WebAPI;
 import de.unijena.bioinf.webapi.rest.RestAPI;
 import io.sirius.ms.utils.jwt.AccessTokens;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.apache.commons.configuration2.PropertiesConfiguration;
 import org.apache.commons.configuration2.ex.ConfigurationException;
 import org.apache.commons.lang3.time.StopWatch;
@@ -57,8 +60,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.logging.LogManager;
 
@@ -85,6 +90,17 @@ public abstract class ApplicationCore {
         if (IFP_CACHE == null)
             IFP_CACHE = new NonBlockingIFingerprinterCache(3 * SiriusJobs.getCPUThreads());
         return IFP_CACHE;
+    }
+
+    private static final Map<IntArrayList, MaskedIFingerprinterCache> MASKED_IFP_CACHES = new ConcurrentHashMap<>();
+
+    /**
+     * Fingerprinter cache whose fingerprinters compute only the bits of the given mask; much smaller and faster than
+     * {@link #IFP_CACHE()} for SMARTS-based fingerprints. Use it only where fingerprints are masked with this mask.
+     */
+    public static MaskedIFingerprinterCache IFP_CACHE(@NotNull MaskedFingerprintVersion mask) {
+        return MASKED_IFP_CACHES.computeIfAbsent(IntArrayList.wrap(mask.allowedIndizes()),
+                k -> new MaskedIFingerprinterCache(mask, 3 * SiriusJobs.getCPUThreads()));
     }
 
     public static final SiriusFactory SIRIUS_PROVIDER = StorageUtils.siriusProvider();

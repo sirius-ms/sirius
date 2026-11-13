@@ -36,6 +36,7 @@ import de.unijena.bioinf.fingerid.blast.Fingerblast;
 import de.unijena.bioinf.fingerid.blast.parameters.ParameterStore;
 import de.unijena.bioinf.fingerid.fingerprints.FixedFingerprinter;
 import de.unijena.bioinf.fingerid.fingerprints.cache.IFingerprinterCache;
+import de.unijena.bioinf.fingerid.fingerprints.cache.MaskedIFingerprinterCache;
 import de.unijena.bioinf.fingerid.predictor_types.PredictorType;
 import de.unijena.bioinf.jjobs.BasicJJob;
 import de.unijena.bioinf.jjobs.BasicMasterJJob;
@@ -114,6 +115,8 @@ public class MsNovelistFingerblastJJob extends BasicMasterJJob<List<Scored<Finge
                 ? NetUtils.tryAndWait(() -> webAPI.getFingerIdData(PredictorType.CSI_FINGERID_POSITIVE), this::checkForInterruption)
                 : NetUtils.tryAndWait(() -> webAPI.getFingerIdData(PredictorType.CSI_FINGERID_NEGATIVE), this::checkForInterruption);
         final MaskedFingerprintVersion fpMask = fingerIdData.getFingerprintVersion();
+        if (cache instanceof MaskedIFingerprinterCache maskedCache && !maskedCache.covers(fpMask))
+            throw new IllegalStateException("Fingerprinter cache computes only the bits of a different fingerprint mask, the fingerprints would miss bits.");
 
         final FixedFingerprinter fixedFingerprinter = new FixedFingerprinter(fingerIdData.getCdkFingerprintVersion(), cache);
 
