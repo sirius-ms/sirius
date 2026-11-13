@@ -155,6 +155,42 @@ public class SiriusProjectDatabaseImplTest {
         });
     }
 
+    private static FingerIdData readCsiData() throws IOException {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(Objects.requireNonNull(SiriusProjectDatabaseImplTest.class.getResourceAsStream("/csi_fingerid.tsv"))))) {
+            return FingerIdData.read(r);
+        }
+    }
+
+    /** the same model data without its first fingerprint bit */
+    private static FingerIdData withOneBitLess(FingerIdData data) {
+        final MaskedFingerprintVersion mask = data.getFingerprintVersion();
+        final MaskedFingerprintVersion.Builder b = MaskedFingerprintVersion.buildMaskFor(mask.getMaskedFingerprintVersion());
+        b.disableAll();
+        final int[] allowed = mask.allowedIndizes();
+        for (int i = 1; i < allowed.length; i++)
+            b.enable(allowed[i]);
+        return new FingerIdData(b.toMask(), Arrays.copyOfRange(data.getPerformances(), 1, allowed.length));
+    }
+
+    /**
+     * Structure candidates are stored once per InChIKey for features of both charges and read with one mask, so the
+     * CSI:FingerID data of both charges must use the same mask.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {1, -1})
+    public void testFingerIdDataWithDifferentMaskForOtherChargeIsRejected(int charge) {
+        withDb(db -> {
+            final FingerIdData first = readCsiData();
+            db.insertFingerprintData(first, charge);
+
+            assertThrows(IllegalStateException.class, () -> db.insertFingerprintData(withOneBitLess(first), -charge));
+            assertTrue(db.findFingerprintData(FingerIdData.class, -charge).isEmpty(), "rejected data must not be stored");
+
+            db.insertFingerprintData(first, -charge);
+            assertTrue(db.findFingerprintData(FingerIdData.class, -charge).isPresent());
+        });
+    }
+
     private static Stream<Arguments> standardFingerprintData() {
         return Stream.of(
                 Arguments.of(1, "/canopus.tsv", (IOFunctions.IOFunction<BufferedReader, StandardFingerprintData<?>>) CanopusCfData::read),
