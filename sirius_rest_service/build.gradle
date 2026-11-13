@@ -24,7 +24,6 @@ dependencies {
     //////////// configure logging ///////////////////
     implementation libs.slf4jLog4jOverSlf4j
     implementation libs.slf4jJclOverSlf4j
-    implementation "org.slf4j:jul-to-slf4j"
     ////////////////////////////////////////////////////
 
     //////////// Spring (boot) ////////////////////////
@@ -85,6 +84,11 @@ dependencies {
 
     implementation libs.concurrentLocks
     implementation libs.jakartaAnnotationApi
+}
+
+// tests run without Spring Boot's logging system, like the application (see SiriusMiddlewareApplication.main)
+tasks.withType(Test).configureEach {
+    systemProperty 'org.springframework.boot.logging.LoggingSystem', 'none'
 }
 
 //todo use logback instead of java util logging! => needs support in jjobs
