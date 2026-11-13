@@ -178,6 +178,11 @@ public class AuthService implements IOFunctions.IOConsumer<Request.Builder>, Clo
 
         tokenLock.writeLock().lock();
         try {
+            // re-check: concurrent callers queue here after the same expiry, and the first one already refreshed or discarded the tokens
+            if (!hasRefreshToken())
+                return false;
+            if (!needsRefreshRaw())
+                return true;
             setTokens(requestAccessTokenRefreshFlow());
         } catch (IOException | InterruptedException | ExecutionException e) {
             LoggerFactory.getLogger(getClass()).warn("Error when refreshing access_token with current refresh_token.", e);
