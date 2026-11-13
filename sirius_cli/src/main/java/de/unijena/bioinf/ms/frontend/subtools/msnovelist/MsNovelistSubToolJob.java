@@ -131,7 +131,7 @@ public class MsNovelistSubToolJob extends InstanceJob {
             final MsNovelistFingerblastJJob job = new MsNovelistFingerblastJJob(
                     csi,
                     ApplicationCore.WEB_API(),
-                    ApplicationCore.IFP_CACHE(),
+                    ApplicationCore.IFP_CACHE(csi.getFingerprintVersion()),
                     formRes.getAnnotationOrThrow(FingerIdResult.class),
                     msnJobResults.get(formRes).getCandidates());
 

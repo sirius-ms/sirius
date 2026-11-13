@@ -96,6 +96,10 @@ public class NitriteSirirusProject extends SiriusProjectDatabaseImpl<NitriteData
             Optional<CanopusNpcData> npcPos = findFingerprintData(CanopusNpcData.class, 1);
             Optional<CanopusNpcData> npcNeg = findFingerprintData(CanopusNpcData.class, -1);
 
+            if (csiPos.isPresent() && csiNeg.isPresent() && !haveIdenticalMasks(csiPos.get(), csiNeg.get()))
+                log.error("Project '{}': {} Structure candidates of negative ion mode are read with the wrong mask.",
+                        getStorage().location(), DIFFERENT_CSI_MASKS);
+
             csiPos.ifPresent(data ->
                     ((NitriteCompoundSerializers.FingerprintCandidateDeserializer) metadata.deserializers.get(FingerprintCandidate.class))
                             .setVersion(data.getFingerprintVersion()));
@@ -193,9 +197,25 @@ public class NitriteSirirusProject extends SiriusProjectDatabaseImpl<NitriteData
         updateSerializers();
     }
 
+    /**
+     * Structure candidates are stored once per InChIKey, shared by the features of both charges, and their
+     * fingerprints are read with the mask of the positive model ({@link #updateSerializers()}). So the CSI:FingerID
+     * data of both charges must use the same mask.
+     */
+    private static final String DIFFERENT_CSI_MASKS = "The CSI:FingerID models of positive and negative ion mode use "
+            + "different fingerprint masks, but the project stores structure candidates once for both ion modes and "
+            + "reads their fingerprints with a single mask.";
+
+    private static boolean haveIdenticalMasks(FingerIdData a, FingerIdData b) {
+        return a.getFingerprintVersion().identical(b.getFingerprintVersion());
+    }
+
     @SneakyThrows
     @Override
     public void insertFingerprintData(FingerIdData fpData, int charge) {
+        final Optional<FingerIdData> otherCharge = findFingerprintData(FingerIdData.class, charge > 0 ? -1 : 1);
+        if (otherCharge.isPresent() && !haveIdenticalMasks(fpData, otherCharge.get()))
+            throw new IllegalStateException(DIFFERENT_CSI_MASKS);
         getStorage().upsert(FP_DATA_COLLECTION, FpDataDocs.toDoc(fpData, charge));
         updateSerializers();
     }

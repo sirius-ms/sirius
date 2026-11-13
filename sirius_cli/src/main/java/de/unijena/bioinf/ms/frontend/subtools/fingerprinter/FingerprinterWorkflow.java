@@ -25,6 +25,7 @@ import de.unijena.bioinf.ChemistryBase.fp.Fingerprint;
 import de.unijena.bioinf.ChemistryBase.fp.MaskedFingerprintVersion;
 import de.unijena.bioinf.ChemistryBase.jobs.SiriusJobs;
 import de.unijena.bioinf.fingerid.fingerprints.FixedFingerprinter;
+import de.unijena.bioinf.fingerid.fingerprints.cache.MaskedIFingerprinterCache;
 import de.unijena.bioinf.fingerid.predictor_types.PredictorType;
 import de.unijena.bioinf.jjobs.BasicJJob;
 import de.unijena.bioinf.ms.frontend.core.ApplicationCore;
@@ -51,6 +52,8 @@ public class FingerprinterWorkflow implements Workflow {
     private FingerIdData fdata;
     private MaskedFingerprintVersion mask;
     private CdkFingerprintVersion cdkVersion;
+    /** computes only the bits of {@link #mask}, which is all this tool writes */
+    private MaskedIFingerprinterCache fingerprinterCache;
     private final Map<String, Exception> failedComputations = new ConcurrentHashMap<>();
 
     public FingerprinterWorkflow(RootOptions<?> rootOptions, Path outputFile, int charge, Path versionFile, int bufferSize) {
@@ -110,6 +113,9 @@ public class FingerprinterWorkflow implements Workflow {
             fdata = charge > 0 ? api.getFingerIdData(PredictorType.CSI_FINGERID_POSITIVE) : api.getFingerIdData(PredictorType.CSI_FINGERID_NEGATIVE);
             mask = fdata.getFingerprintVersion();
             cdkVersion = api.getCDKChemDBFingerprintVersion();
+            if (!mask.getMaskedFingerprintVersion().compatible(cdkVersion))
+                throw new IllegalStateException("The CSI:FingerID fingerprint mask is not defined on the CDK fingerprint version of the structure database.");
+            fingerprinterCache = ApplicationCore.IFP_CACHE(mask);
         } catch (IOException e) {
             LoggerFactory.getLogger(getClass()).error("Unexpected error during api access", e);
         }
@@ -141,7 +147,7 @@ public class FingerprinterWorkflow implements Workflow {
         return new BasicJJob<>() {
             @Override
             protected Void compute() {
-                FixedFingerprinter printer = new FixedFingerprinter(cdkVersion, ApplicationCore.IFP_CACHE());
+                FixedFingerprinter printer = new FixedFingerprinter(cdkVersion, fingerprinterCache);
                 try {
                     // computing fingerprint
                     SmilesFpt smilesFpt = new SmilesFpt(smiles, mask.mask(printer.computeFingerprintFromSMILES(smiles).toIndizesArray()));
