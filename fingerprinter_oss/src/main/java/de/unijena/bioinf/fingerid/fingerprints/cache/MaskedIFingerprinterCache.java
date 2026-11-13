@@ -46,7 +46,7 @@ import java.util.stream.IntStream;
  * construction: CDK's {@code DfPattern} copies its search state ({@code DfState}) on every match, the preparation
  * ({@code SmartsPattern.prepare}) writes only to the target molecule, which belongs to the calling thread, and the
  * one lazily set field ({@code Expr.ptrn} of a recursive SMARTS) is a benign race on an object with final fields. CDK
- * does not document this as a guarantee; {@code MaskedIFingerprinterCacheTest} checks it under concurrency.
+ * does not document this as a guarantee; the fingerprinter cache tests check it under concurrency.
  * <p>
  * All other types keep one instance per concurrent caller, pooled like {@link NonBlockingIFingerprinterCache}: a
  * caller never waits, and up to {@code cacheSize} instances per type are kept for reuse. CDK documents
