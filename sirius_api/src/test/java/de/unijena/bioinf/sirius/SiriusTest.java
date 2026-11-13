@@ -386,17 +386,17 @@ public class SiriusTest {
         IdentificationResult result = sirius.compute(exp, MolecularFormula.parseOrThrow("C14H23ClN2O4S"));
         final FragmentAnnotation<Ms2IsotopePattern> iso = result.getTree().getFragmentAnnotationOrNull(Ms2IsotopePattern.class);
         assertNotNull(iso);
-        int peaksWithIsotopes = 0;
+        boolean decoyInTree = false;
         for (Fragment f : result.getTree()) {
-            if (iso.get(f)!=null && iso.get(f).getPeaks().length>1) {
-                ++peaksWithIsotopes;
-            }
             if (f.getFormula().toString().equals("C7H6")) {
+                decoyInTree = true;
                 assertTrue("Fake isotope pattern should be not recognized as such.", iso.get(f)==null || iso.get(f).getPeaks().length==1);
             }
         }
-        assertTrue("tree should be annotated with isotope peaks", peaksWithIsotopes>1);
-
+        // The C7H6 decoy is what this fixture is for: its +1 peak sits on the 13C step to four decimals, and only
+        // its intensity gives it away, being far more than seven carbons can produce. Without it in the tree the
+        // check above would pass on nothing. The positive case is in Ms2IsotopeScoringTest.
+        assertTrue("the decoy fragment must be in the tree, or the test checks nothing", decoyInTree);
     }
 
     @Test

@@ -23,6 +23,7 @@ import de.unijena.bioinf.ms.gui.utils.GuiUtils;
 import de.unijena.bioinf.ms.properties.PropertyManager;
 import net.miginfocom.swing.MigLayout;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import java.awt.*;
@@ -85,7 +86,18 @@ public abstract class ConfigPanel extends JPanel implements ParameterProvider {
     }
 
     public <T extends Enum<T>> JComboBox<T> makeParameterComboBox(@NotNull String parameterKey, Class<T> enumType) {
-        return makeParameterComboBox(parameterKey, java.util.List.copyOf(EnumSet.allOf(enumType)), Enum::name);
+        JComboBox<T> box = makeParameterComboBox(parameterKey, java.util.List.copyOf(EnumSet.allOf(enumType)), Enum::name);
+        //preselect the configured default instead of the first enum constant
+        String defaultValue = PropertyManager.DEFAULTS.getConfigValue(parameterKey);
+        if (defaultValue != null && !defaultValue.isBlank()) {
+            try {
+                box.setSelectedItem(Enum.valueOf(enumType, defaultValue.trim()));
+            } catch (IllegalArgumentException e) {
+                LoggerFactory.getLogger(getClass()).warn("Default value '{}' of parameter '{}' is not a valid {}. Falling back to '{}'.",
+                        defaultValue, parameterKey, enumType.getSimpleName(), box.getSelectedItem());
+            }
+        }
+        return box;
     }
 
     public <T> JComboBox<T> makeParameterComboBox(@NotNull String parameterKey, java.util.List<T> values, Function<T, String> result) {

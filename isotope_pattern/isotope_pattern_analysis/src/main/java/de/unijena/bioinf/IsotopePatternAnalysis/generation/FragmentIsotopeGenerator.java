@@ -22,6 +22,7 @@
 
 package de.unijena.bioinf.IsotopePatternAnalysis.generation;
 
+import de.unijena.bioinf.ChemistryBase.chem.Charge;
 import de.unijena.bioinf.ChemistryBase.chem.Ionization;
 import de.unijena.bioinf.ChemistryBase.chem.MolecularFormula;
 import de.unijena.bioinf.ChemistryBase.chem.PrecursorIonType;
@@ -214,32 +215,47 @@ public class FragmentIsotopeGenerator extends FastIsotopePatternGenerator {
 
         parentPattern = Spectrums.getNormalizedSpectrum(parentPattern, Normalization.Sum(1d));
         final SimpleSpectrum fragmentPattern = generator.simulatePattern(fragment, ion);
-        final SimpleSpectrum lossPattern = generator.simulatePattern(loss, ion);
+        // The loss is NEUTRAL - the charge and the adduct sit on the fragment - so it must not be simulated with
+        // the ionization. simulatePattern adds ion.getAtoms() to the formula, which for an adduct carrying its own
+        // isotopic species ([M+NH4]+, [M+K]+, [M+Cl]-) counted those atoms twice: once in the fragment pattern and
+        // again in the loss pattern. Only the loss pattern's INTENSITIES are used below, so a neutral, massless
+        // ionization is the right one here.
+        final SimpleSpectrum lossPattern = generator.simulatePattern(loss, new Charge(0));
 
+        // matrix[i][j] = P(fragment = +i) * P(loss = +j), which is a product because the two formulas share no
+        // atoms. Only entries with i+j < n are filled: an entry with i+j >= n describes a precursor isotopologue
+        // beyond the measured pattern, which the isolation window did not transmit, so it contributes nothing.
+        // Filling them anyway left them out of the rescaling below - the loop only walks anti-diagonals k < n - so
+        // they reached the fragment's marginal with their raw, untransmitted abundance and inflated the higher
+        // offsets.
         final double[][] matrix = new double[n][n];
         for (int i=0; i < Math.min(n,fragmentPattern.size()); ++i) {
-            for (int j=0; j < Math.min(n,lossPattern.size()); ++j) {
+            for (int j=0; j < Math.min(n-i,lossPattern.size()); ++j) {
                 matrix[i][j] = fragmentPattern.getIntensityAt(i)*lossPattern.getIntensityAt(j);
             }
         }
-        // learn imperfect filter
+        // learn imperfect filter: force each anti-diagonal to sum to what the precursor was MEASURED at, which is
+        // the transmission correction itself - no further scaling may be applied anywhere
         for (int k=0; k < n; ++k) {
             double sum = 0d;
             for (int i=0; i <= k; ++i) {
                 final int j = k-i;
                 sum += matrix[i][j];
             }
+            // neither formula can produce this offset, so there is nothing to distribute the measured intensity
+            // over. Rescaling would divide by zero and put NaN into every fragment peak.
+            if (sum <= 0) continue;
             double multiplicator = parentPattern.getIntensityAt(k)/sum;
             for (int i=0; i <= k; ++i) {
                 final int j = k-i;
                 matrix[i][j] *= multiplicator;
             }
         }
-        // fix fragment pattern
+        // fix fragment pattern: marginalise over the loss
         final SimpleMutableSpectrum buf = new SimpleMutableSpectrum(fragmentPattern.size());
         for (int i=0; i < Math.min(fragmentPattern.size(), n); ++i) {
             double intensity = 0d;
-            for (int j=0; j < n; ++j) {
+            for (int j=0; j < n-i; ++j) {
                 intensity += matrix[i][j];
             }
             buf.addPeak(fragmentPattern.getMzAt(i), intensity);
