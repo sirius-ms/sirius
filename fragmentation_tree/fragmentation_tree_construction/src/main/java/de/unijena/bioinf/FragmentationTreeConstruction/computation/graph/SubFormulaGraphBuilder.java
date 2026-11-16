@@ -37,12 +37,32 @@ import de.unijena.bioinf.sirius.annotations.DecompositionList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 
 /**
  * @author Kai Dührkop
  */
 public class SubFormulaGraphBuilder implements GraphBuilder {
+
+    private final boolean skipIneligibleParentDecompositions;
+
+    /** Processes the decompositions of every peak, including the parent peak. */
+    public SubFormulaGraphBuilder() {
+        this(false);
+    }
+
+    /**
+     * @param skipIneligibleParentDecompositions skip the decompositions of the parent peak if the graph has no
+     *                                           non-root vertex of another peak yet, which is always the case for a
+     *                                           graph started with {@link #addRoot}. A decomposition only gets a
+     *                                           vertex if it has an edge from such a vertex, so the graph stays the
+     *                                           same. The skipped work, the ion mode and formula checks, must be
+     *                                           free of side effects, which holds for the inputs SIRIUS prepares.
+     */
+    public SubFormulaGraphBuilder(boolean skipIneligibleParentDecompositions) {
+        this.skipIneligibleParentDecompositions = skipIneligibleParentDecompositions;
+    }
 
     @Override
     public FGraph initializeEmptyGraph(ProcessedInput input) {
@@ -96,7 +116,10 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
         for (int i = peaks.size() - 1; i >= 0; --i) {
             final ProcessedPeak peak = peaks.get(i);
             final int pi = peak.getIndex();
-            for (Decomposition decomp : decompList.get(peak).getDecompositions()) {
+            final List<Decomposition> decompositions = decompList.get(peak).getDecompositions();
+            if (skipIneligibleParentDecompositions && peak == input.getParentPeak()
+                    && !hasVertexOfOtherPeak(graph, pi)) continue;
+            for (Decomposition decomp : decompositions) {
                 if (!allowedIonModes.contains(decomp.getIon()))
                     continue;
                 final MolecularFormula formula = decomp.getCandidate();
@@ -124,6 +147,13 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
             }
         }
         return graph;
+    }
+
+    private static boolean hasVertexOfOtherPeak(FGraph graph, int peakColor) {
+        for (Fragment fragment : graph) {
+            if (!fragment.isRoot() && fragment.getColor() != peakColor) return true;
+        }
+        return false;
     }
 
     /*
