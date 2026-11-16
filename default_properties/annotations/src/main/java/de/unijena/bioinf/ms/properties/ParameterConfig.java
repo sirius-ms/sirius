@@ -42,6 +42,35 @@ import java.util.stream.Collectors;
 
 
 public final class ParameterConfig {
+    /*
+     * Reflection metadata per class, looked up once instead of on every default instance creation. Only
+     * metadata is cached, never configuration values or created instances. ClassValue does not keep the
+     * classes or their class loaders alive. Non-public methods are looked up afresh on every use (see
+     * getFromStringMethod), since invoking them changes their accessibility, which a shared Method must not.
+     */
+    private static final ClassValue<Boolean> INSTANTIATABLE_WITH_DEFAULTS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> klass) {
+            return klass.isAnnotationPresent(DefaultProperty.class)
+                    || Arrays.stream(klass.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(DefaultInstanceProvider.class))
+                    || Arrays.stream(klass.getDeclaredFields()).anyMatch(field -> field.isAnnotationPresent(DefaultProperty.class));
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> FROM_STRING_METHOD = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> klass) {
+            return Optional.ofNullable(findFromStringMethod(klass));
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> DEFAULT_INSTANCE_PROVIDER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> klass) {
+            return Optional.ofNullable(findDefaultInstanceProviderMethod(klass));
+        }
+    };
+
     public final String configRoot;
     public final String classRoot;
     private final PropertiesConfigurationLayout layout;
@@ -246,9 +275,7 @@ public final class ParameterConfig {
     }
 
     public <C> boolean isInstantiatableWithDefaults(Class<C> klass) {
-        return klass.isAnnotationPresent(DefaultProperty.class)
-                || Arrays.stream(klass.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(DefaultInstanceProvider.class))
-                || Arrays.stream(klass.getDeclaredFields()).anyMatch(field -> field.isAnnotationPresent(DefaultProperty.class));
+        return INSTANTIATABLE_WITH_DEFAULTS.get(klass);
     }
 
 
@@ -509,6 +536,11 @@ public final class ParameterConfig {
 
     //// static util methods
     private static Method getFromStringMethod(@NotNull final Class<?> fType) {
+        final Method method = FROM_STRING_METHOD.get(fType).orElse(null);
+        return method == null || Modifier.isPublic(method.getModifiers()) ? method : findFromStringMethod(fType);
+    }
+
+    private static Method findFromStringMethod(@NotNull final Class<?> fType) {
         try {
             Method m = fType.getDeclaredMethod("fromString", String.class);
             if (m != null && Modifier.isStatic(m.getModifiers()) && fType.isAssignableFrom(m.getReturnType()))
@@ -519,6 +551,11 @@ public final class ParameterConfig {
     }
 
     private static Method getDefaultInstaceProviderMethod(@NotNull final Class<?> klass) {
+        final Method method = DEFAULT_INSTANCE_PROVIDER.get(klass).orElse(null);
+        return method == null || Modifier.isPublic(method.getModifiers()) ? method : findDefaultInstanceProviderMethod(klass);
+    }
+
+    private static Method findDefaultInstanceProviderMethod(@NotNull final Class<?> klass) {
         return Arrays.stream(klass.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(DefaultInstanceProvider.class)
                         && Modifier.isStatic(m.getModifiers())
