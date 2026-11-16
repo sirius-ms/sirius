@@ -12,6 +12,8 @@ dependencies {
     runtimeOnly libs.log4jToSlf4j
     // routes Jakarta Commons Logging (commons-configuration2, commons-beanutils) into slf4j; commons-logging itself is excluded in all projects
     runtimeOnly libs.slf4jJclOverSlf4j
+    // routes the log4j 1 API (CDK's CML support: cmlxom, euclid) into slf4j; log4j:log4j itself is excluded in all projects
+    runtimeOnly libs.slf4jLog4jOverSlf4j
     implementation "de.unijena.bioinf.cbc-java:cbc-java-jni:$cbc_version:${siriusTargetPlatform.jenaClassifier().orElseThrow()}"
     implementation "de.unijena.bioinf.cbc-java:cbc-java-native:$cbc_version:${siriusTargetPlatform.jenaClassifier().orElseThrow()}"
     implementation libs.commonsCollections4
