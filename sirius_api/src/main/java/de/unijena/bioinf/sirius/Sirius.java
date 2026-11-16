@@ -678,16 +678,13 @@ public class Sirius {
                     ftree.setTreeWeight(new FTreeMetricsHelper(ftree).getIsotopeMs1Score());
             }
 
-            List<IdentificationResult> irs = fr.getResults().stream()
-                    .map(tree -> new IdentificationResult(tree, new SiriusScore(FTreeMetricsHelper.getSiriusScore(tree))))
-                    .sorted(Comparator.reverseOrder())
-                    .collect(Collectors.toList());
-
             ProcessedInput pinput = computationInstance.getProcessedInput();
-            irs = irs.stream()
-                    .flatMap(idr->  resolveAdductIfPossible(idr, pinput).stream())
+            // resolving the adducts of one tree gives several results with the same score; RANKING fixes their order
+            return fr.getResults().stream()
+                    .map(tree -> new IdentificationResult(tree, new SiriusScore(FTreeMetricsHelper.getSiriusScore(tree))))
+                    .flatMap(idr -> resolveAdductIfPossible(idr, pinput).stream())
+                    .sorted(IdentificationResult.RANKING)
                     .collect(Collectors.toList());
-            return irs;
         }
 
         /**
