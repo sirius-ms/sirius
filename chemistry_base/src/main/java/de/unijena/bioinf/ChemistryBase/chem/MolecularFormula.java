@@ -710,7 +710,8 @@ public abstract class MolecularFormula implements Cloneable, Iterable<Element>, 
                 nrs[i] += otherAmounts[i];
             }
         }
-        return new ImmutableMolecularFormula(newSelection, nrs);
+        // nrs is allocated above and not used anywhere else
+        return ImmutableMolecularFormula.takeOwnershipOfFreshBuffer(newSelection, nrs);
     }
 
     /**

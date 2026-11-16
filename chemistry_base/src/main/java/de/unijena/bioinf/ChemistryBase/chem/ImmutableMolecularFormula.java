@@ -42,9 +42,21 @@ public class ImmutableMolecularFormula extends MolecularFormula {
     }
 
     ImmutableMolecularFormula(TableSelection selection, short[] buffer) {
+        this(selection, buffer, false);
+    }
+
+    /**
+     * Takes over a freshly allocated buffer instead of copying it. The caller must neither expose nor modify
+     * the buffer afterwards. It is still copied if it has trailing zeros, to keep the canonical length.
+     */
+    static ImmutableMolecularFormula takeOwnershipOfFreshBuffer(TableSelection selection, short[] buffer) {
+        return new ImmutableMolecularFormula(selection, buffer, true);
+    }
+
+    private ImmutableMolecularFormula(TableSelection selection, short[] buffer, boolean ownsBuffer) {
         int i = buffer.length - 1;
         while (i >= 0 && buffer[i] == 0) --i;
-        this.amounts = Arrays.copyOf(buffer, i + 1);
+        this.amounts = ownsBuffer && i + 1 == buffer.length ? buffer : Arrays.copyOf(buffer, i + 1);
         this.selection = selection;
         this.mass = calcMass();
         this.hash = super.hashCode();
