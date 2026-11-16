@@ -10,6 +10,8 @@ dependencies {
     implementation libs.slf4jJdk14
     // routes the log4j 2 API (POI, Hibernate Validator via jboss-logging) into slf4j and thereby JUL
     runtimeOnly libs.log4jToSlf4j
+    // routes Jakarta Commons Logging (commons-configuration2, commons-beanutils) into slf4j; commons-logging itself is excluded in all projects
+    runtimeOnly libs.slf4jJclOverSlf4j
     implementation "de.unijena.bioinf.cbc-java:cbc-java-jni:$cbc_version:${siriusTargetPlatform.jenaClassifier().orElseThrow()}"
     implementation "de.unijena.bioinf.cbc-java:cbc-java-native:$cbc_version:${siriusTargetPlatform.jenaClassifier().orElseThrow()}"
     implementation libs.commonsCollections4
