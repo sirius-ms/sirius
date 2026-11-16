@@ -23,7 +23,6 @@ package de.unijena.bioinf.ChemistryBase.chem;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
-import de.unijena.bioinf.ChemistryBase.chem.utils.UnknownElementException;
 import de.unijena.bioinf.ChemistryBase.utils.SimpleSerializers;
 import de.unijena.bioinf.ms.annotations.TreeAnnotation;
 import lombok.Getter;
@@ -268,7 +267,13 @@ public class PrecursorIonType implements TreeAnnotation, Comparable<PrecursorIon
 
     @Override
     public int hashCode() {
-        return Objects.hash(ionization, inSourceFragmentation, adduct, special, multimere);
+        // same value as Objects.hash(ionization, inSourceFragmentation, adduct, special, multimere), without the varargs array
+        int result = 1;
+        result = 31 * result + Objects.hashCode(ionization);
+        result = 31 * result + Objects.hashCode(inSourceFragmentation);
+        result = 31 * result + Objects.hashCode(adduct);
+        result = 31 * result + Objects.hashCode(special);
+        return 31 * result + Byte.hashCode(multimere);
     }
 
     @Override
