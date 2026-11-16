@@ -89,9 +89,24 @@ class TableSelectionCache {
 	private SearchResult searchForSelection(BitSet bitset) {
 		int min2add = Integer.MAX_VALUE;
 		TableSelection best = null;
+		BitSet scratch = null;
+		boolean reuseScratch = true;
 		for (TableSelection selection : cache) {
 			final BitSet mask = selection.bitmask;
-			final BitSet diff = (BitSet)bitset.clone();
+			final BitSet diff;
+			if (reuseScratch && scratch != null && mask != null && mask.getClass() == BitSet.class) {
+				// the previous difference is a subset of the unchanged query, so or-ing restores the query
+				scratch.or(bitset);
+				diff = scratch;
+			} else {
+				diff = (BitSet)bitset.clone();
+			}
+			// BitSet subclasses could change the query in their callbacks; keep cloning for them
+			if (bitset.getClass() != BitSet.class || mask == null || mask.getClass() != BitSet.class) {
+				reuseScratch = false;
+			} else if (reuseScratch) {
+				scratch = diff;
+			}
 			diff.andNot(mask);
 			final int toAdd = diff.cardinality();
 			if (toAdd == 0) return new SearchResult(selection, true);
