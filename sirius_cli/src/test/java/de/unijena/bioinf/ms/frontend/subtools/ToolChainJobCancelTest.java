@@ -73,6 +73,9 @@ class ToolChainJobCancelTest {
                     interrupted.set(true);
                 }
             }
+            //the interrupt precedes the state change, so it can arrive outside sleep() and end the loop unseen
+            if (Thread.interrupted())
+                interrupted.set(true);
             return false;
         }
     }
