@@ -97,6 +97,15 @@ public class ImmutableMolecularFormula extends MolecularFormula {
         return calcIntMass();
     }
 
+    /**
+     * A formula with a non-zero mass has a non-zero count, so the stored mass answers most calls without reading
+     * the count array. Only a zero mass needs the full check.
+     */
+    @Override
+    public boolean isEmpty() {
+        return mass == 0d && super.isEmpty();
+    }
+
     @Override
     public TableSelection getTableSelection() {
         return selection;
