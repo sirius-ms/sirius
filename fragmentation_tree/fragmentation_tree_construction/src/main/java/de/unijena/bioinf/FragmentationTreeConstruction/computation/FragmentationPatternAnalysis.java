@@ -551,7 +551,7 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
         this.rootScorers = new ArrayList<>();
         this.peakPairScorers = new ArrayList<>();
         this.fragmentPeakScorers = new ArrayList<>();
-        this.graphBuilder = new SubFormulaGraphBuilder();
+        this.graphBuilder = new SubFormulaGraphBuilder(true);
         this.lossScorers = new ArrayList<>();
         this.fragmentScorers = new ArrayList<>();
         this.generalGraphScorers = new ArrayList<>();

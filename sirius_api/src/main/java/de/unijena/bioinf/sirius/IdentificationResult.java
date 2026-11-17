@@ -27,8 +27,20 @@ import de.unijena.bioinf.ChemistryBase.chem.MolecularFormula;
 import de.unijena.bioinf.ChemistryBase.chem.PrecursorIonType;
 import de.unijena.bioinf.ChemistryBase.ms.ft.FTree;
 
+import java.util.Comparator;
+
 //this is basically just a scored tree
 public final class IdentificationResult extends SScored<FTree, FormulaScore> implements Cloneable {
+
+    /**
+     * Best result first. Results with exactly the same score, e.g. the adducts resolved from one tree, are ordered
+     * by the simpler ion type first ({@link PrecursorIonType#ionTypeComparator}) and then by formula, so that the
+     * order does not depend on the order in which the results were produced.
+     */
+    public static final Comparator<IdentificationResult> RANKING =
+            Comparator.comparingDouble(IdentificationResult::getScore).reversed()
+                    .thenComparing(IdentificationResult::getPrecursorIonType)
+                    .thenComparing(r -> r.getMolecularFormula().toString());
     /*
     normalized SIRIUS score. This is stored in the IdentificationResult after tree computations to assign it to the FormulaCandidate
      */

@@ -710,7 +710,8 @@ public abstract class MolecularFormula implements Cloneable, Iterable<Element>, 
                 nrs[i] += otherAmounts[i];
             }
         }
-        return new ImmutableMolecularFormula(newSelection, nrs);
+        // nrs is allocated above and not used anywhere else
+        return ImmutableMolecularFormula.takeOwnershipOfFreshBuffer(newSelection, nrs);
     }
 
     /**
@@ -733,12 +734,54 @@ public abstract class MolecularFormula implements Cloneable, Iterable<Element>, 
         final TableSelection selection = getTableSelection();
         final short[] otherAmounts = other.buffer();
         final TableSelection otherSelection = other.getTableSelection();
-        if (selection != otherSelection) return add(other.negate()); // TODO: improve performance
+        if (selection != otherSelection) {
+            if (canSubtractDirectly(other)) return subtractDifferentSelection(other);
+            return add(other.negate());
+        }
         final short[] nrs = Arrays.copyOf(amounts, Math.max(amounts.length, otherAmounts.length));
         for (int i = 0; i < otherAmounts.length; ++i) {
             nrs[i] -= otherAmounts[i];
         }
         return new ImmutableMolecularFormula(selection, nrs);
+    }
+
+    /**
+     * Whether {@link #subtractDifferentSelection} gives exactly the result of {@code add(other.negate())}:
+     * only for plain immutable formulas on plain selections of the same periodic table, so that no
+     * overridden method of a subclass, custom selection or custom element is bypassed.
+     */
+    private boolean canSubtractDirectly(MolecularFormula other) {
+        if (getClass() != ImmutableMolecularFormula.class || other.getClass() != ImmutableMolecularFormula.class || isEmpty())
+            return false;
+        final TableSelection selection = getTableSelection();
+        final TableSelection otherSelection = other.getTableSelection();
+        if (selection.getClass() != TableSelection.class || otherSelection.getClass() != TableSelection.class
+                || selection.getPeriodicTable() != otherSelection.getPeriodicTable()) return false;
+        for (int i = 0; i < other.buffer().length; ++i) {
+            if (otherSelection.get(i).getClass() != Element.class) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Subtracts in the union selection directly, instead of negating {@code other} first and adding it.
+     */
+    private MolecularFormula subtractDifferentSelection(MolecularFormula other) {
+        final TableSelection selection = getTableSelection();
+        final TableSelection otherSelection = other.getTableSelection();
+        final BitSet elements = selection.getBitMask();
+        elements.or(otherSelection.getBitMask());
+        final TableSelection union = selection.getPeriodicTable().getSelectionFor(elements);
+        final short[] counts = new short[union.numberOfElements()];
+        final short[] amounts = buffer();
+        final short[] otherAmounts = other.buffer();
+        for (int i = 0; i < amounts.length; ++i) {
+            counts[union.indexOf(selection.get(i))] = amounts[i];
+        }
+        for (int i = 0; i < otherAmounts.length; ++i) {
+            counts[union.indexOf(otherSelection.get(i))] -= otherAmounts[i];
+        }
+        return new ImmutableMolecularFormula(union, counts);
     }
 
     /**

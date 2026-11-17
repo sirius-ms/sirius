@@ -212,6 +212,16 @@ public class FGraph extends AbstractFragmentationGraph {
         return super.addLoss(u, v);
     }
 
+    /**
+     * Adds the edge u → v without the search for an existing edge that {@link #addLoss(Fragment, Fragment)} does.
+     * Only for callers that know the edge does not exist yet, e.g. because v was just added and each parent is
+     * visited once. The search runs over all incoming edges of v, so it makes adding many parents quadratic.
+     */
+    @Override
+    public Loss addNewLoss(Fragment u, Fragment v) {
+        return super.addNewLoss(u, v);
+    }
+
     public void deleteLoss(Loss l) {
         super.deleteLoss(l);
     }

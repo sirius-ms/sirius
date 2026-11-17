@@ -67,7 +67,12 @@ public final class PossibleAdducts implements Iterable<PrecursorIonType>, Proces
     }
 
     public Set<PrecursorIonType> getAdducts(Ionization ionMode) {
-        return value.stream().filter((a) -> a.getIonization().equals(ionMode)).collect(Collectors.toSet());
+        final Set<PrecursorIonType> adducts = new HashSet<>();
+        for (PrecursorIonType adduct : value) {
+            if (adduct.getIonization().equals(ionMode))
+                adducts.add(adduct);
+        }
+        return adducts;
     }
 
     public boolean hasPositiveCharge() {

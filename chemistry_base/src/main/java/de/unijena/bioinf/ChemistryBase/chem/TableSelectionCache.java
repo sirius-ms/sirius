@@ -24,8 +24,7 @@ package de.unijena.bioinf.ChemistryBase.chem;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.concurrent.locks.ReadWriteLock;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.concurrent.locks.ReentrantLock;
 
 
 
@@ -39,59 +38,106 @@ class TableSelectionCache {
 	private final ArrayList<TableSelection> cache;
 	private final int defaultCompomereSize;
 	private final PeriodicTable table;
-	private final ReadWriteLock lock;
-	private int modificationCount;
+	/** guards every change of the cache and of its selections */
+	private final ReentrantLock lock;
+	/**
+	 * The cached selections with a copy of their element masks, in cache order, for lookups without a lock.
+	 * Replaced under the lock after every change. Selections only ever gain elements, so a copy taken earlier is a
+	 * subset of the current mask: a selection found through it always contains the requested elements.
+	 */
+	private volatile Entry[] snapshot;
 	
 	
 	TableSelectionCache(PeriodicTable table, int defaultCompomereSize) {
 		this.cache = new ArrayList<TableSelection>();
 		this.defaultCompomereSize = defaultCompomereSize;
 		this.table = table;
-		this.lock = new ReentrantReadWriteLock();
-		this.modificationCount = 0;
+		this.lock = new ReentrantLock();
+		this.snapshot = new Entry[0];
 	}
 
     void addDefaultAlphabet() {
-        cache.add(TableSelection.fromString(table, DEFAULT_ALPHABET));
+		lock.lock();
+		try {
+			cache.add(TableSelection.fromString(table, DEFAULT_ALPHABET));
+			refreshSnapshot();
+		} finally {
+			lock.unlock();
+		}
     }
 	
 	void clearCache() {
-		cache.clear();
-		cache.add(TableSelection.fromString(table, DEFAULT_ALPHABET));
+		lock.lock();
+		try {
+			cache.clear();
+			cache.add(TableSelection.fromString(table, DEFAULT_ALPHABET));
+			refreshSnapshot();
+		} finally {
+			lock.unlock();
+		}
 	}
 	
 	TableSelection getSelectionFor(BitSet bitset) {
-		// naive implementation
-		lock.readLock().lock();
-		final int mod = modificationCount;
-		TableSelection best;
+		// the cache rarely changes, so nearly every lookup is answered here, without taking a lock
+		final long[] query = bitset.toLongArray();
+		for (Entry entry : snapshot) {
+			if (containsAll(entry.bitmask, query)) return entry.selection;
+		}
+		lock.lock();
 		try {
+			// also finds a selection that grew outside the cache since the last snapshot; extending it adds nothing
 			final SearchResult result = searchForSelection(bitset);
-			if (result.optimal) return result.selection;
-			best = result.selection;
+			final TableSelection selection = result.selection == null ? addToCache(bitset) : extendCache(bitset, result.selection);
+			refreshSnapshot();
+			return selection;
 		} finally {
-			lock.readLock().unlock();
+			lock.unlock();
 		}
-		lock.writeLock().lock();
-		try {
-			if (mod != modificationCount) {
-				final SearchResult result = searchForSelection(bitset);
-				if (result.optimal) return result.selection;
-				best = result.selection;
-			}
-			if (best == null) return addToCache(bitset);
-			else return extendCache(bitset, best);
-		} finally {
-			lock.writeLock().unlock();
+	}
+
+	private static boolean containsAll(long[] mask, long[] query) {
+		for (int i = 0; i < query.length; ++i) {
+			final long maskWord = i < mask.length ? mask[i] : 0L;
+			if ((query[i] & ~maskWord) != 0) return false;
 		}
+		return true;
+	}
+
+	/** must be called with the lock held */
+	private void refreshSnapshot() {
+		final Entry[] entries = new Entry[cache.size()];
+		for (int i = 0; i < entries.length; ++i) {
+			final TableSelection selection = cache.get(i);
+			entries[i] = new Entry(selection, selection.bitmask.toLongArray());
+		}
+		snapshot = entries;
+	}
+
+	/** a cached selection with a copy of its element mask as {@link BitSet#toLongArray()} words */
+	private record Entry(TableSelection selection, long[] bitmask) {
 	}
 	
 	private SearchResult searchForSelection(BitSet bitset) {
 		int min2add = Integer.MAX_VALUE;
 		TableSelection best = null;
+		BitSet scratch = null;
+		boolean reuseScratch = true;
 		for (TableSelection selection : cache) {
 			final BitSet mask = selection.bitmask;
-			final BitSet diff = (BitSet)bitset.clone();
+			final BitSet diff;
+			if (reuseScratch && scratch != null && mask != null && mask.getClass() == BitSet.class) {
+				// the previous difference is a subset of the unchanged query, so or-ing restores the query
+				scratch.or(bitset);
+				diff = scratch;
+			} else {
+				diff = (BitSet)bitset.clone();
+			}
+			// BitSet subclasses could change the query in their callbacks; keep cloning for them
+			if (bitset.getClass() != BitSet.class || mask == null || mask.getClass() != BitSet.class) {
+				reuseScratch = false;
+			} else if (reuseScratch) {
+				scratch = diff;
+			}
 			diff.andNot(mask);
 			final int toAdd = diff.cardinality();
 			if (toAdd == 0) return new SearchResult(selection, true);
@@ -113,20 +159,21 @@ class TableSelectionCache {
 	}
 
 	TableSelection addToCache(TableSelection selection) {
-		lock.writeLock().lock();
-		++modificationCount;
-		TableSelection best;
+		lock.lock();
 		try {
 			final SearchResult result = searchForSelection(selection.bitmask);
+			final TableSelection cached;
 			if (result.selection!=null && result.selection.isSubsetOf(selection)) {
 				result.selection.replace(selection);
-				return result.selection;
+				cached = result.selection;
 			} else {
 				cache.add(selection);
-				return selection;
+				cached = selection;
 			}
+			refreshSnapshot();
+			return cached;
 		} finally {
-			lock.writeLock().unlock();
+			lock.unlock();
 		}
 	}
 	
@@ -139,7 +186,6 @@ class TableSelectionCache {
 	}
 	
 	private TableSelection extendCache(BitSet bitset, TableSelection selection) {
-		++modificationCount;
 		final BitSet toAdd = ((BitSet)bitset.clone());
 		toAdd.andNot(selection.bitmask);
 		final Element[] elements = new Element[toAdd.cardinality()];
