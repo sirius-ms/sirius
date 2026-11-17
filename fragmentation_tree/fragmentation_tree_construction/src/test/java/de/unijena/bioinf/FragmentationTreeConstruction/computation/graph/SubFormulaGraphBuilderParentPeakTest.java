@@ -34,7 +34,10 @@ import de.unijena.bioinf.sirius.ProcessedPeak;
 import de.unijena.bioinf.sirius.annotations.DecompositionList;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
@@ -80,7 +83,38 @@ class SubFormulaGraphBuilderParentPeakTest {
         assertEquals(legacy, build(new SubFormulaGraphBuilder(true), input, roots, heavierFormula));
     }
 
+    /**
+     * Pins the graphs fillGraph builds, including the order of every vertex's incoming and outgoing edges, so that changes to how edges are added cannot change the graph.
+     */
+    @Test
+    void fillGraphBuildsThePinnedGraphs() throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        int edges = 0;
+        for (boolean withHeavierPeak : new boolean[]{false, true}) {
+            ProcessedInput input = input(withHeavierPeak);
+            List<Decomposition> parentCandidates = input.getPeakAnnotationOrThrow(DecompositionList.class).get(input.getParentPeak()).getDecompositions();
+            List<List<Decomposition>> rootSets = new ArrayList<>();
+            if (withHeavierPeak) rootSets.add(parentCandidates.subList(0, 4));
+            else for (Decomposition root : parentCandidates) rootSets.add(List.of(root));
+            for (List<Decomposition> roots : rootSets) {
+                for (String line : build(new SubFormulaGraphBuilder(true), input, roots,
+                        withHeavierPeak ? MolecularFormula.parseOrThrow("C60H90N8O20P2S2") : null, true)) {
+                    if (line.startsWith("E ")) ++edges;
+                    digest.update((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        }
+        assertTrue(edges > 1000, "the graphs must have many edges, otherwise nothing was pinned: " + edges);
+        assertEquals(PINNED_GRAPHS_SHA256, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    private static final String PINNED_GRAPHS_SHA256 = "a2d7198f498ce25af03c5e3ce59a3cad55e29a96c7717a70827605d9fe257d96";
+
     private static List<String> build(SubFormulaGraphBuilder builder, ProcessedInput input, List<Decomposition> roots, MolecularFormula heavierVertex) {
+        return build(builder, input, roots, heavierVertex, false);
+    }
+
+    private static List<String> build(SubFormulaGraphBuilder builder, ProcessedInput input, List<Decomposition> roots, MolecularFormula heavierVertex, boolean withIncomingEdges) {
         List<String> trace = new ArrayList<>();
         FGraph graph = builder.addRoot(builder.initializeEmptyGraph(input), input.getParentPeak(), roots);
         if (heavierVertex != null) {
@@ -107,6 +141,11 @@ class SubFormulaGraphBuilderParentPeakTest {
             for (Loss loss : f.getOutgoingEdges())
                 trace.add("E " + (heavierVertex != null && f.getColor() == heavierColor ? "heavier" : f.getVertexId())
                         + " > color=" + loss.getTarget().getColor() + " " + loss.getTarget().getVertexId() + " " + loss.getFormula());
+            if (withIncomingEdges)
+                for (int k = 0; k < f.getInDegree(); ++k) {
+                    Loss loss = f.getIncomingEdge(k);
+                    trace.add("I " + f.getVertexId() + " < " + loss.getSource().getVertexId() + " " + loss.getFormula());
+                }
         }
         return trace;
     }

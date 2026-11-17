@@ -311,12 +311,28 @@ public abstract class AbstractFragmentationGraph implements Iterable<Fragment>, 
     }
 
     protected Loss addLoss(Fragment u, Fragment v) {
-        return addLoss(u, v, u.formula.isEmpty() || v.formula.isEmpty() ? MolecularFormula.emptyFormula() : u.formula.subtract(v.formula));
+        return addLoss(u, v, lossFormula(u, v));
     }
 
     protected Loss addLoss(Fragment u, Fragment v, MolecularFormula f) {
         final Loss l = getLoss(u, v);
         if (l != null) return l;
+        return appendLoss(u, v, f);
+    }
+
+    /**
+     * Adds the edge u → v without looking for an existing one first. The caller must know that the edge does not
+     * exist yet, otherwise the graph gets a duplicate edge.
+     */
+    protected Loss addNewLoss(Fragment u, Fragment v) {
+        return appendLoss(u, v, lossFormula(u, v));
+    }
+
+    private static MolecularFormula lossFormula(Fragment u, Fragment v) {
+        return u.formula.isEmpty() || v.formula.isEmpty() ? MolecularFormula.emptyFormula() : u.formula.subtract(v.formula);
+    }
+
+    private Loss appendLoss(Fragment u, Fragment v, MolecularFormula f) {
         final Loss loss = new Loss(u, v, f, 0d);
         if (u.outgoingEdges.length <= u.outDegree) {
             u.outgoingEdges = Arrays.copyOf(u.outgoingEdges, u.outDegree + 1);

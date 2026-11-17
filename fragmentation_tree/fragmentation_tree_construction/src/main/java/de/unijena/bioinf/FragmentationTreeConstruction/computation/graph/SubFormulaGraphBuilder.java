@@ -139,8 +139,9 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
                                 newFragment.setPeakId(peak.getIndex());
                                 decomposition.set(newFragment, decomp);
                             }
+                            // newFragment was created in this loop and each f is visited once, so the edge is new
                             if (!validator.isForbidden(input, graph, f, newFragment))
-                                graph.addLoss(f, newFragment);
+                                graph.addNewLoss(f, newFragment);
                         }
                     }
                 }
