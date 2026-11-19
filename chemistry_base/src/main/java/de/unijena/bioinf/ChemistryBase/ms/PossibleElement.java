@@ -38,9 +38,11 @@ public class PossibleElement {
 
     /**
      * @param elements array of possible elements
-     * @return merge all PossibleElement with same element such that their logits are summed up
+     * @return merge all PossibleElement with same element such that their logits are summed up; empty for empty input
      */
     public static PossibleElement[] merge(PossibleElement[] elements, float epsilon) {
+        // no detections and an empty fallback alphabet, e.g. MS/MS-only data with FormulaSettings.fallback = ","
+        if (elements.length == 0) return new PossibleElement[0];
         elements = elements.clone();
         Arrays.sort(elements, Comparator.comparingInt(e->e.element.getId()));
         float[] logits = new float[elements.length];
