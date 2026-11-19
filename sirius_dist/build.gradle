@@ -78,8 +78,9 @@ ext {
             //https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.3%2B9/OpenJDK25U-jdk_x64_mac_hotspot_25.0.3_9.tar.gz
             //https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jre_x64_mac_hotspot_21.0.8_9.tar.gz
             jre_mac_prefix = "Contents/Home"
-            def temurin_jre_version = '25.0.5' //jre_version, Temurin has no 25.0.5.1 for macOS x64 yet
-            jre_distributor_version = "8" // build number, not always the same across updates
+            // jre_version, once Temurin has it for both: 25.0.5.1 is published for macOS arm64 only so far
+            def (temurin_jre_version, temurin_build) = siriusTargetPlatform == SiriusPlatform.MAC_ARM64 ? ['25.0.5.1', '2'] : ['25.0.5', '8']
+            jre_distributor_version = temurin_build // build number, not always the same across updates
             jre_fname = "jdk-${temurin_jre_version}%2B${jre_distributor_version}/OpenJDK${jre_major}U-jre_${siriusTargetPlatform.adoptClassifier().get()}_hotspot_${temurin_jre_version}_${jre_distributor_version}.${siriusTargetPlatform.isWin() ? "zip" : "tar.gz"}"
             jre_download_base_link = "https://github.com/adoptium/temurin${jre_major}-binaries/releases/download/"
             break;
