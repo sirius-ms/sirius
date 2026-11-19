@@ -25,6 +25,8 @@ import de.unijena.bioinf.ChemistryBase.chem.FormulaConstraints;
 import de.unijena.bioinf.ChemistryBase.chem.PeriodicTable;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -67,5 +69,36 @@ class DetectedElementsTest {
 
         assertEquals(Set.of(el("Cl")), result.constraints().getChemicalAlphabet().toSet());
         assertEquals(Set.of(el("Br")), result.forbiddenElements());
+    }
+
+    @Test
+    void anElementDetectedAsAbsentIsNotAllowedBackByTheFallback() {
+        final Element[] ordered = {el("S"), el("Cl")};
+        Arrays.sort(ordered, Comparator.comparingInt(Element::getId));
+        final Element present = ordered[0], absent = ordered[1];
+
+        final DetectedElements detected = DetectedElements.singleton(DetectedElements.Source.ISOTOPE_PATTERN_DETECTION,
+                new PossibleElement(present, 2f), new PossibleElement(absent, -6f));
+        final DetectedElements.DetectionResult result = detected.getFormulaConstraints(
+                FormulaConstraints.fromString(present.getSymbol() + absent.getSymbol()));
+
+        assertEquals(Set.of(present), result.constraints().getChemicalAlphabet().toSet());
+        assertEquals(Set.of(absent), result.forbiddenElements());
+    }
+
+    @Test
+    void fallbackBoundsSurviveAnElementListedByBothDetectionAndFallback() {
+        final Element[] ordered = {el("S"), el("Cl")};
+        Arrays.sort(ordered, Comparator.comparingInt(Element::getId));
+        final Element shared = ordered[0], bounded = ordered[1];
+
+        final DetectedElements detected = DetectedElements.singleton(DetectedElements.Source.ISOTOPE_PATTERN_DETECTION, shared, 2f);
+        final DetectedElements.DetectionResult result = detected.getFormulaConstraints(
+                FormulaConstraints.fromString(shared.getSymbol() + bounded.getSymbol() + "[1-3]"));
+
+        final FormulaConstraints constraints = result.constraints();
+        assertEquals(Set.of(shared, bounded), constraints.getChemicalAlphabet().toSet());
+        assertEquals(1, constraints.getLowerbound(bounded));
+        assertEquals(3, constraints.getUpperbound(bounded));
     }
 }

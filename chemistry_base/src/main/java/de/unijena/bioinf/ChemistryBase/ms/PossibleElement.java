@@ -55,7 +55,8 @@ public class PossibleElement {
         upperbounds[0] = logits[0]>=epsilon ? elements[0].upperbound : -1;
         int count = 0;
         for (int i=1; i < elements.length; ++i) {
-            if (elements[i].element.getId()==elements[count].element.getId()) {
+            // count indexes the merged output, i the sorted input: compare against the merged element, not elements[count]
+            if (elements[i].element.getId()==elems[count].getId()) {
                 logits[count] += elements[i].logit;
                 if (elements[i].logit>=epsilon) {
                     if (elements[i].lowerbound>=epsilon) {
@@ -69,8 +70,8 @@ public class PossibleElement {
                 ++count;
                 logits[count] = elements[i].logit;
                 elems[count] = elements[i].element;
-                lowerbounds[count] = logits[count]>=epsilon ? elements[count].lowerbound : -1;
-                upperbounds[count] = logits[count]>=epsilon ? elements[count].upperbound : -1;
+                lowerbounds[count] = logits[count]>=epsilon ? elements[i].lowerbound : -1;
+                upperbounds[count] = logits[count]>=epsilon ? elements[i].upperbound : -1;
             }
         }
         PossibleElement[] out = new PossibleElement[count+1];
