@@ -45,9 +45,9 @@ public class Fragment implements Comparable<Fragment> {
     protected Loss[] outgoingEdges;
     protected Object[] annotations;
     protected int vertexId;
-    protected short outDegree;
+    protected int outDegree;
     protected Loss[] incomingEdges;
-    protected short inDegree;
+    protected int inDegree;
 
     public Fragment(int vertexId) {
         this(vertexId, null, null);
@@ -108,7 +108,7 @@ public class Fragment implements Comparable<Fragment> {
     }
 
     public void setColor(int color) {
-        this.color = (short)color;
+        this.color = toShort(color, "color");
     }
 
     public short getPeakId() {
@@ -116,7 +116,14 @@ public class Fragment implements Comparable<Fragment> {
     }
 
     public void setPeakId(int peakId) {
-        this.peakId = (short)peakId;
+        this.peakId = toShort(peakId, "peakId");
+    }
+
+    private static short toShort(int value, String name) {
+        if (value < Short.MIN_VALUE || value > Short.MAX_VALUE)
+            throw new IllegalArgumentException(name + " " + value + " is out of range: a fragment stores it as a short, so it must lie within ["
+                    + Short.MIN_VALUE + ", " + Short.MAX_VALUE + "]");
+        return (short) value;
     }
 
     public MolecularFormula getFormula() {
