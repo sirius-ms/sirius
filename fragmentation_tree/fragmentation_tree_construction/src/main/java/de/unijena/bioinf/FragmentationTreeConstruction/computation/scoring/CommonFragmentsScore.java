@@ -40,7 +40,6 @@ import gnu.trove.procedure.TObjectDoubleProcedure;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 // TODO: Add normalization as field
@@ -245,7 +244,14 @@ public class CommonFragmentsScore implements DecompositionScorer<Object>, Molecu
 
     protected TObjectDoubleHashMap<MolecularFormula> getRecombinatedFragments() {
         if (recombinatedFragments == commonFragments && recombinator != null) {
-            recombinatedFragments = recombinator.recombinate(commonFragments, normalization);
+            // The recombinator returns only the combinations. Keep the common fragments themselves, as
+            // CommonLossEdgeScorer does for its losses; a combination wins only where it scores higher.
+            final TObjectDoubleHashMap<MolecularFormula> merged = new TObjectDoubleHashMap<>(commonFragments);
+            recombinator.recombinate(commonFragments, normalization).forEachEntry((formula, combinationScore) -> {
+                if (!merged.containsKey(formula) || merged.get(formula) < combinationScore) merged.put(formula, combinationScore);
+                return true;
+            });
+            recombinatedFragments = merged;
         }
         return recombinatedFragments;
     }
