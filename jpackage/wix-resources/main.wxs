@@ -44,6 +44,18 @@
     <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
 
     <Upgrade Id="$(var.JpProductUpgradeCode)">
+      <!-- A build of the SAME version (alpha/beta builds all carry e.g. 7.0.0) replaces the installed one, instead of
+           installing next to it as a second "sirius 7.0.0". jpackage's JpFindRelatedProducts clears its own
+           JP_*_FOUND properties for an equal version, so this row has a property of its own, which
+           RemoveExistingProducts uses as well. Re-running the same MSI (same ProductCode) is not affected. -->
+      <UpgradeVersion
+        OnlyDetect="no"
+        Property="SIRIUS_SAME_VERSION_FOUND"
+        Minimum="$(var.JpAppVersion)"
+        IncludeMinimum="yes"
+        Maximum="$(var.JpAppVersion)"
+        IncludeMaximum="yes"
+        MigrateFeatures="yes" />
       <UpgradeVersion
         OnlyDetect="$(var.JpUpgradeVersionOnlyDetectUpgrade)"
         Property="JP_UPGRADABLE_FOUND"
@@ -102,13 +114,15 @@
     <!-- One-time Project Leyden AOT training after install. Runs the bundled sirius.bat, which is the
          only launcher able to (a) record the AOT cache into the shared install dir and (b) write the
          native exes' .l4j.ini pointing at it. Deferred + Impersonate=no so it runs elevated as SYSTEM
-         and can write into the install dir (Program Files); headless mode because the install-time
-         SYSTEM context has no interactive desktop (produces the service-startup cache the exes consume);
+         and can write into the install dir (Program Files). Headless, because the GUI cannot start
+         elevated: JxBrowser's Chromium process fails as admin or SYSTEM (also with 6.5.4), although an
+         interactive install runs this as SYSTEM in the user's session. conhost.exe headless, so that no
+         console window of cmd.exe appears on the user's desktop during the few minutes it takes;
          asyncNoWait so it never blocks or fails the installation and the training runs in the
          background after the installer completes. -->
     <CustomAction Id="SiriusAotTrain"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLDIR]sirius.bat&quot; aot-train --headless&quot;"
+                  ExeCommand="&quot;[System64Folder]conhost.exe&quot; --headless &quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLDIR]sirius.bat&quot; aot-train --headless&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="asyncNoWait" />
