@@ -405,7 +405,7 @@ subprojects {
         // the publisher, and the exact build (the CI build stamp, see sirius_cli/build.gradle): shown e.g. in Windows'
         // Programs and Features as publisher and comment, so that two builds of the same version can be told apart
         vendor = 'Bright Giant GmbH'
-        description = "SIRIUS ${findProperty('siriusBuildStamp') ?: project.version}".toString()
+        appDescription = "SIRIUS ${findProperty('siriusBuildStamp') ?: project.version}".toString()
 
         //win
         winUpdateUUID = '5e660105-397c-4ab7-8d7e-69b4ce2c9564'
@@ -676,8 +676,8 @@ abstract class AppInstaller extends DefaultTask {
     public File licenseFile
     /** --vendor: the publisher of the package */
     public String vendor = null
-    /** --description: e.g. the comment of the Windows installation */
-    public String description = null
+    /** --description: e.g. the comment of the Windows installation (not 'description': every task has one) */
+    public String appDescription = null
 
     public boolean winDirChooser = true
     public boolean winMenu = true
@@ -758,8 +758,8 @@ abstract class AppInstaller extends DefaultTask {
 
         if (vendor != null && !vendor.isBlank())
             paras += ['--vendor', vendor]
-        if (description != null && !description.isBlank())
-            paras += ['--description', description]
+        if (appDescription != null && !appDescription.isBlank())
+            paras += ['--description', appDescription]
 
         if (project.siriusTargetPlatform.isWin()) {
             //specify temp directory inside project
