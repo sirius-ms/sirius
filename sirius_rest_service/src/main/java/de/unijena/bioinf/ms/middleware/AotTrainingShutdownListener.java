@@ -43,6 +43,9 @@ import java.awt.GraphicsEnvironment;
 public class AotTrainingShutdownListener implements ApplicationListener<WebServerInitializedEvent> {
 
     /** Hard cap on how long we wait for the GUI to appear before shutting down anyway. */
+    /** Whether the training runs without the GUI; set by the launcher (SiriusMiddlewareApplication) for aot-train. */
+    public static final String HEADLESS_PROPERTY = "de.unijena.bioinf.sirius.headless";
+
     private static final long READINESS_TIMEOUT_MS = 120_000L;
     /** Poll interval while waiting for the GUI instance to register. */
     private static final long GUI_POLL_INTERVAL_MS = 500L;
@@ -67,7 +70,7 @@ public class AotTrainingShutdownListener implements ApplicationListener<WebServe
             // would make a headless run wait pointlessly for a GUI that never appears (until the hard
             // timeout). The headless flag is published into the environment by the launcher.
             boolean headless = ctx.getEnvironment()
-                    .getProperty("de.unijena.bioinf.sirius.headless", Boolean.class, GraphicsEnvironment.isHeadless());
+                    .getProperty(HEADLESS_PROPERTY, Boolean.class, GraphicsEnvironment.isHeadless());
             if (!headless && ctx.containsBean("guiService")) {
                 guiService = ctx.getBean(GuiService.class);
                 log.info("AOT training: waiting for the GUI to initialize...");

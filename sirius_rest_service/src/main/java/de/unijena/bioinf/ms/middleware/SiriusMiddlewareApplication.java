@@ -132,6 +132,9 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
             System.setProperty(AOT_TRAINING_PROPERTY, "true");
             boolean headlessTraining = (GraphicsEnvironment.isHeadless() || Arrays.stream(args).anyMatch("--headless"::equalsIgnoreCase))
                     && Arrays.stream(args).noneMatch("--no-headless"::equalsIgnoreCase);
+            // AotTrainingShutdownListener waits for the GUI unless told otherwise: without this, a headless run on a
+            // machine with a display (e.g. the installer's) waited its full timeout for a GUI that never starts
+            System.setProperty(AotTrainingShutdownListener.HEADLESS_PROPERTY, String.valueOf(headlessTraining));
             List<String> rewritten = new ArrayList<>(args.length + 2);
             for (String a : args) {
                 if (AOT_TRAIN_COMMAND.equalsIgnoreCase(a)) {
