@@ -114,15 +114,16 @@
     <!-- One-time Project Leyden AOT training after install. Runs the bundled sirius.bat, which is the
          only launcher able to (a) record the AOT cache into the shared install dir and (b) write the
          native exes' .l4j.ini pointing at it. Deferred + Impersonate=no so it runs elevated as SYSTEM
-         and can write into the install dir (Program Files). Headless, because the GUI cannot start
-         elevated: JxBrowser's Chromium process fails as admin or SYSTEM (also with 6.5.4), although an
-         interactive install runs this as SYSTEM in the user's session. conhost.exe headless, so that no
-         console window of cmd.exe appears on the user's desktop during the few minutes it takes;
+         and can write into the install dir (Program Files). With the GUI, so that its startup is in the
+         cache too: an interactive install runs this as SYSTEM in the user's session, and JxBrowser keeps
+         Chromium elevated (switch do-not-de-elevate). Without a desktop (e.g. an unattended install in session
+         0) the GUI part fails and the training still writes the cache of the service startup.
+         conhost.exe headless, so that no console window of cmd.exe appears on the user's desktop;
          asyncNoWait so it never blocks or fails the installation and the training runs in the
          background after the installer completes. -->
     <CustomAction Id="SiriusAotTrain"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[System64Folder]conhost.exe&quot; --headless &quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLDIR]sirius.bat&quot; aot-train --headless&quot;"
+                  ExeCommand="&quot;[System64Folder]conhost.exe&quot; --headless &quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLDIR]sirius.bat&quot; aot-train&quot;"
                   Execute="deferred"
                   Impersonate="no"
                   Return="asyncNoWait" />
