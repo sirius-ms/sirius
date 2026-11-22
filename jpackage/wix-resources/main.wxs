@@ -44,18 +44,6 @@
     <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
 
     <Upgrade Id="$(var.JpProductUpgradeCode)">
-      <!-- A build of the SAME version (alpha/beta builds all carry e.g. 7.0.0) replaces the installed one, instead of
-           installing next to it as a second "sirius 7.0.0". jpackage's JpFindRelatedProducts clears its own
-           JP_*_FOUND properties for an equal version, so this row has a property of its own, which
-           RemoveExistingProducts uses as well. Re-running the same MSI (same ProductCode) is not affected. -->
-      <UpgradeVersion
-        OnlyDetect="no"
-        Property="SIRIUS_SAME_VERSION_FOUND"
-        Minimum="$(var.JpAppVersion)"
-        IncludeMinimum="yes"
-        Maximum="$(var.JpAppVersion)"
-        IncludeMaximum="yes"
-        MigrateFeatures="yes" />
       <UpgradeVersion
         OnlyDetect="$(var.JpUpgradeVersionOnlyDetectUpgrade)"
         Property="JP_UPGRADABLE_FOUND"

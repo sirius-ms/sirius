@@ -40,7 +40,16 @@ ext {
     } else if (siriusTargetPlatform.isWin()) {
         osName = siriusTargetPlatform == SiriusPlatform.WIN_x86_64 ? 'win-x64' : 'win-arm64'
         installerNameType = 'msi'
-        installerAppendix = "-${version.replace('-SNAPSHOT', '')}.$installerNameType".toString()
+        // The MSI version: Windows Installer compares only three parts, so all builds of 7.0.0 looked the same and
+        // got the same ProductCode (jpackage derives it from name, vendor and version): a newer build was refused as
+        // already installed (msiexec 1638). A CI build adds its pipeline number (siriusBuildNumber, dist.yml) as a
+        // fourth part, e.g. 7.0.0.3295; jpackage's own FindRelatedProducts compares all four, so a newer build
+        // replaces an older one. The fourth part may be at most 65535.
+        def winBuildNumber = findProperty('siriusBuildNumber')?.toString()?.trim()
+        if (winBuildNumber && !(winBuildNumber ==~ /\d{1,5}/ && winBuildNumber.toInteger() <= 65535))
+            throw new GradleException("siriusBuildNumber '${winBuildNumber}' is not a number from 0 to 65535")
+        msiVersion = version.replace('-SNAPSHOT', '') + (winBuildNumber ? ".${winBuildNumber}" : '')
+        installerAppendix = "-${msiVersion}.$installerNameType".toString()
     } else if (siriusTargetPlatform.isMac()) {
         osName = siriusTargetPlatform == SiriusPlatform.MAC_x86_64 ? 'macos-x64' : 'macos-arm64'
         installerNameType = 'pkg'
@@ -552,7 +561,9 @@ abstract class AppImage extends DefaultTask {
         group = "jpDist"
         imageName = project.name
         jvmArgs = []
-        version = project.siriusTargetPlatform.isLinux() ? project.siriusFrontendVersion : project.siriusFrontendVersion.replace('-SNAPSHOT', '')
+        version = project.siriusTargetPlatform.isLinux() ? project.siriusFrontendVersion
+                : project.siriusTargetPlatform.isWin() ? project.msiVersion.toString()
+                : project.siriusFrontendVersion.replace('-SNAPSHOT', '')
         winConsole = false
     }
 
