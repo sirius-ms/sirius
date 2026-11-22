@@ -106,12 +106,13 @@
          cache too: an interactive install runs this as SYSTEM in the user's session, and JxBrowser keeps
          Chromium elevated (switch do-not-de-elevate). Without a desktop (e.g. an unattended install in session
          0) the GUI part fails and the training still writes the cache of the service startup.
-         conhost.exe headless, so that no console window of cmd.exe appears on the user's desktop;
+         conhost.exe headless, so that no console window of cmd.exe appears on the user's desktop. 'call'
+         instead of cmd's outer quotes: conhost passes nested quotes on so that cmd fails to start the bat;
          asyncNoWait so it never blocks or fails the installation and the training runs in the
          background after the installer completes. -->
     <CustomAction Id="SiriusAotTrain"
                   Directory="INSTALLDIR"
-                  ExeCommand="&quot;[System64Folder]conhost.exe&quot; --headless &quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLDIR]sirius.bat&quot; aot-train&quot;"
+                  ExeCommand="&quot;[System64Folder]conhost.exe&quot; --headless &quot;[System64Folder]cmd.exe&quot; /c call &quot;[INSTALLDIR]sirius.bat&quot; aot-train"
                   Execute="deferred"
                   Impersonate="no"
                   Return="asyncNoWait" />
