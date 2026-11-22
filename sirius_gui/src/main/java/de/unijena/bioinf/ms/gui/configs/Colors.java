@@ -244,6 +244,8 @@ public class Colors {
 
     public static class SplashScreen {
         public final static Color PROGRESS_BAR = new Color(212, 20, 90);
+        /** the background of the splash image, behind the progress bar */
+        public final static Color PROGRESS_TRACK = new Color(5, 39, 56);
         public final static Color BACKGROUND = Color.WHITE; //is this really used as background?
     }
 

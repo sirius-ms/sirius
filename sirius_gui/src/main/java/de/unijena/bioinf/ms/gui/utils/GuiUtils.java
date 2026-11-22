@@ -22,6 +22,7 @@ package de.unijena.bioinf.ms.gui.utils;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatDarculaLaf;
 import com.formdev.flatlaf.FlatIntelliJLaf;
+import com.formdev.flatlaf.FlatLaf;
 import de.unijena.bioinf.ChemistryBase.utils.DescriptiveOptions;
 import de.unijena.bioinf.ChemistryBase.utils.Utils;
 import de.unijena.bioinf.ms.frontend.core.SiriusProperties;
@@ -113,6 +114,12 @@ public class GuiUtils {
     }
 
     public static synchronized void initUI() {
+        // Once per run: the launcher, the welcome window and every project window call this. Our look and feel is
+        // set up already when FlatLaf is installed; setting it up again cost time at every window (the look and
+        // feel, the fonts and the colors).
+        if (UIManager.getLookAndFeel() instanceof FlatLaf)
+            return;
+
         // 1. Enable custom window decorations
         JFrame.setDefaultLookAndFeelDecorated(true);
         JDialog.setDefaultLookAndFeelDecorated(true);
