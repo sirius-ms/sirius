@@ -90,6 +90,8 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
 
     private final CustomDbContext context;
 
+    private final boolean existingDb;
+
     /**
      * Window used as parent for popups of this panel.
      */
@@ -103,6 +105,7 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
         super(ImportDBOptions.class);
         this.context = context;
         this.owner = owner;
+        this.existingDb = db != null;
         setLayout(new BorderLayout());
 
         add(createParametersPanel(db), BorderLayout.NORTH);
@@ -383,7 +386,7 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
 
     private JPanel createImportButton() {
         JPanel panel = new JPanel(new BorderLayout());
-        importButton = new JButton("Import structures and spectra");
+        importButton = new JButton(existingDb ? "Import structures and spectra" : "Create database");
         importButton.setEnabled(false);
 
         panel.add(importButton, BorderLayout.SOUTH);
@@ -391,7 +394,7 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
     }
 
     private void refreshImportButton() {
-        importButton.setEnabled(validDbDirectory && validDbName && !fileListModel.isEmpty() && loggedIn);
+        importButton.setEnabled(validDbDirectory && validDbName && !(existingDb && fileListModel.isEmpty()) && loggedIn);
     }
 
     public String getDbSaveDir() {

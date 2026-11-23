@@ -127,6 +127,10 @@ class ImportDatabaseDialog extends JDialog {
                 String dbId = configPanel.getDBBaseFileName();
                 db = context.client().databases().createDatabase(dbId, newDbParameters);
             }
+
+            if (configPanel.getFiles().isEmpty())
+                return;
+
             configPanel.getParameterBinding().put("db", () -> db.getDatabaseId());
 
             CommandSubmission command = new CommandSubmission();
