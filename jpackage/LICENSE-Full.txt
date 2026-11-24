@@ -1,19 +1,28 @@
 -----
 SIRIUS -- MS and MS/MS analyzing software
 -----
-Copyright (C) 2013-2020 Kai Dührkop, Markus Fleischauer, Marcus Ludwig, Marvin Meusel, Martin A. Hoffmann, Fleming Kretschmer, Sebastian Böcker, Chair of Bioinformatics, Friedrich-Schilller University.
+Copyright (C) 2013-2026 Bright Giant GmbH and Friedrich-Schiller University.
 
-This library is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free Software Foundation; either version 3 of the License, or (at your option) any later version.
+This library is free software; you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation; either version 3 of the License, or (at your option) any later version.
 
-This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details.
+This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
 
-You should have received a copy of the GNU General Public License along with SIRIUS. If not, see <https://www.gnu.org/licenses/lgpl-3.0.txt>
+You should have received a copy of the GNU Affero General Public License along with SIRIUS. If not, see <https://www.gnu.org/licenses/agpl-3.0.txt>
 
 Additional permission under GNU AGPL version 3 section 7
 If you modify this Program, or any covered work, by linking or combining it with Clp (Coin-or linear programming) or a modified version of that library, containing parts covered by the terms of Eclipse Public License (EPL), the licensors of this Program grant you additional permission to convey the resulting work.
 
 Additional permission under GNU AGPL version 3 section 7
+If you modify this Program, or any covered work, by linking or combining it with OpenMS -- Open-Source Mass Spectrometry or a modified version of that software, containing parts covered by the terms of three-clause BSD license, the licensors of this Program grant you additional permission to convey the resulting work.
+
+Additional permission under GNU AGPL version 3 section 7
 If you modify this Program, or any covered work, by linking or combining it with GNPS <https://github.com/CCMS-UCSD/GNPS_Workflows> or a modified version of that software, containing parts covered by the terms of UCSD license <https://github.com/CCMS-UCSD/GNPS_Workflows/blob/master/LICENSE>, the licensors of this Program grant you additional permission to convey the resulting work.
+
+Additional Permission Under AGPLv3 Section 7 (Bright Giant secure-api Exception):
+Notwithstanding any provision of the AGPLv3, the SIRIUS developers grant you permission to link or combine this program with the Bright Giant secure-api in unmodified form, and to convey the resulting combined work. As a result of this exception, the copyleft requirements of the AGPLv3 do not apply to the secure-api library – in particular, you are not obligated to provide the source code of secure-api nor license secure-api under the AGPLv3 when you distribute the combined work. This exception applies solely to the secure-api library licensed under BRIGHT GIANT PROPRIETARY LICENSE 1.0 (BGPLv1). It does not grant any rights to the secure-api library independently.
+
+Additional Permission Under AGPLv3 Section 7 (JxBrowser Exception):
+Notwithstanding any provision of the AGPLv3, the SIRIUS developers grant you permission to link or combine this program with the TeamDev JxBrowser library in unmodified form, and to convey the resulting combined work. As a result of this exception, the copyleft requirements of the AGPLv3 do not apply to the JxBrowser library – in particular, you are not obligated to provide the source code of JxBrowser nor license JxBrowser under the AGPLv3 when you distribute the combined work. This exception applies solely to the JxBrowser software licensed from TeamDev. It does not grant any rights to the JxBrowser library independently; use of JxBrowser remains subject to TeamDev’s own license terms.
 -----
 
 

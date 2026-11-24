@@ -1,8 +1,7 @@
 --------------------------------------------------------------------------
 SIRIUS -- MS and MS/MS analyzing software
 --------------------------------------------------------------------------
-Copyright (C) 2013-2020 Kai Dührkop, Markus Fleischauer, Marcus Ludwig, Marvin Meusel, Martin A. Hoffmann, Fleming Kretschmer, Sebastian Böcker,
-Chair of Bioinformatics, Friedrich-Schiller University.
+Copyright (C) 2013-2026 Bright Giant GmbH and Friedrich-Schiller University.
 
 This library is free software; you can redistribute it and/or
 modify it under the terms of the GNU Affero General Public
