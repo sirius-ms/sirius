@@ -71,8 +71,8 @@ ext {
             break
         case DistJRE.JBR_JCEF:
         case DistJRE.JBR_FT:
-            jbr_jre_version = '25.0.5.0.3' //jre_version, JBR has no 25.0.5.1 yet
-            jre_distributor_version = 'b700.17'//'b635.78'//'b432.48'//'b329.72'//'b895.149'//'b1038.71'//'b1138.52'
+            jbr_jre_version = jre_version
+            jre_distributor_version = 'b635.102'//'b700.17'//'b635.78'//'b432.48'//'b329.72'//'b895.149'//'b1038.71'//'b1138.52'
             jre_mac_prefix = "Contents/Home"
             jre_fname = "jbr_${DistJRE.JBR_FT?"ft":jcef}-${jbr_jre_version}-${siriusTargetPlatform.jbrClassifier().get()}-${jre_distributor_version}.tar.gz"
             jre_download_base_link = "https://cache-redirector.jetbrains.com/intellij-jbr/"
@@ -87,9 +87,8 @@ ext {
             //https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.3%2B9/OpenJDK25U-jdk_x64_mac_hotspot_25.0.3_9.tar.gz
             //https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jre_x64_mac_hotspot_21.0.8_9.tar.gz
             jre_mac_prefix = "Contents/Home"
-            // jre_version, once Temurin has it for both: 25.0.5.1 is published for macOS arm64 only so far
-            def (temurin_jre_version, temurin_build) = siriusTargetPlatform == SiriusPlatform.MAC_ARM64 ? ['25.0.5.1', '2'] : ['25.0.5', '8']
-            jre_distributor_version = temurin_build // build number, not always the same across updates
+            def temurin_jre_version = jre_version
+            jre_distributor_version = '2' // build number, not always the same across updates
             jre_fname = "jdk-${temurin_jre_version}%2B${jre_distributor_version}/OpenJDK${jre_major}U-jre_${siriusTargetPlatform.adoptClassifier().get()}_hotspot_${temurin_jre_version}_${jre_distributor_version}.${siriusTargetPlatform.isWin() ? "zip" : "tar.gz"}"
             jre_download_base_link = "https://github.com/adoptium/temurin${jre_major}-binaries/releases/download/"
             break;
