@@ -37,6 +37,7 @@ import de.unijena.bioinf.ms.frontend.subtools.middleware.MiddlewareAppOptions;
 import de.unijena.bioinf.ms.frontend.workflow.InstanceBufferFactory;
 import de.unijena.bioinf.ms.frontend.workflow.WorkflowBuilder;
 import de.unijena.bioinf.ms.gui.compute.jjobs.Jobs;
+import de.unijena.bioinf.ms.gui.dialogs.AotTrainingOverlay;
 import de.unijena.bioinf.ms.gui.utils.GuiUtils;
 import de.unijena.bioinf.ms.middleware.service.gui.GuiService;
 import de.unijena.bioinf.ms.middleware.service.projects.ProjectsProvider;
@@ -92,7 +93,7 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
      * representative Project Leyden AOT cache for the user's exact environment.
      */
     private static final String AOT_TRAIN_COMMAND = "aot-train";
-    public static final String AOT_TRAINING_PROPERTY = "de.unijena.bioinf.sirius.aot.training";
+    public static final String AOT_TRAINING_PROPERTY = AotTrainingOverlay.TRAINING_PROPERTY;
 
     private static MiddlewareAppOptions<?> middlewareOpts;
     private static CLIRootOptions rootOptions;
@@ -253,9 +254,13 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
                     if (Arrays.stream(args).anyMatch(it -> it.equalsIgnoreCase("--gui") || it.equalsIgnoreCase("-g"))) {
                         GuiUtils.initUI();
                         // During AOT training use the fake (invisible) splash: it still initializes the
-                        // AWT framework (needed for jxbrowser) but keeps the training-mode overlay the
-                        // single visible indicator instead of flashing the normal splash too.
+                        // AWT framework (needed for jxbrowser) but keeps the training notice the single
+                        // visible indicator instead of flashing the normal splash too.
                         splashScreen = new Splash(true, aotTraining);
+                        // the installer's training run: its notice from the start, so the user sees during the
+                        // whole run that the installation is still being finalized (the GUI window comes late)
+                        if (aotTraining)
+                            Jobs.runEDTLater(AotTrainingOverlay::showNotice);
                     } else {
                         splashScreen = new Splash(true, true);
                         Jobs.runEDTLater(splashScreen::dispose);

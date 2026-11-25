@@ -64,6 +64,44 @@ public class Splash extends JWindow implements JobProgressEventListener {
         this.setVisible(true);
     }
 
+    /**
+     * Shows a notice in a footer of its own, below the splash: a headline and a line of detail, both larger than the
+     * status text in the bar, which a user would overlook. The progress bar runs along the footer's bottom edge.
+     */
+    public void showNotice(String headline, String detail) {
+        int padding = UIScale.scale(12);
+        JPanel text = new JPanel(new GridLayout(0, 1, 0, UIScale.scale(4)));
+        text.setOpaque(false);
+        text.setBorder(BorderFactory.createEmptyBorder(padding, padding, padding, padding));
+        text.add(noticeLabel(headline, Font.BOLD, 2.2f));
+        text.add(noticeLabel(detail, Font.PLAIN, 1.35f));
+
+        progressBar.setStringPainted(false);
+        progressBar.setPreferredSize(new Dimension(0, UIScale.scale(6)));
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBackground(Colors.SplashScreen.PROGRESS_TRACK);
+        footer.add(text, BorderLayout.CENTER);
+        footer.add(progressBar, BorderLayout.SOUTH);
+
+        Container contentPane = getContentPane();
+        int barHeight = progressBar.getHeight();
+        contentPane.remove(progressBar);
+        contentPane.add(footer, BorderLayout.SOUTH);
+        // the footer adds to the splash, it does not cover the image
+        setSize(getWidth(), getHeight() - barHeight + footer.getPreferredSize().height);
+        setLocationRelativeTo(null);
+        contentPane.revalidate();
+        contentPane.repaint();
+    }
+
+    private static JLabel noticeLabel(String text, int style, float relativeSize) {
+        JLabel label = new JLabel(text, SwingConstants.CENTER);
+        label.setFont(label.getFont().deriveFont(style, label.getFont().getSize2D() * relativeSize));
+        label.setForeground(Color.WHITE);
+        return label;
+    }
+
     @Override
     public void progressChanged(JobProgressEvent progressEvent) {
         if (progressEvent.getSource() != source) {
