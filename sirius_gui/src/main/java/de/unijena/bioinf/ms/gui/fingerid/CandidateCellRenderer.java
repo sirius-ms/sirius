@@ -325,17 +325,12 @@ public class CandidateCellRenderer extends JPanel implements ListCellRenderer<Fi
             final int th = m.getHeight();
             final int w = tw + DB_LABEL_PADDING;
             final int h = th + DB_LABEL_PADDING;
-            Rectangle gggggp = getParent().getParent().getParent().getParent().getParent().getParent().getBounds();
-            Rectangle ggggp = getParent().getParent().getParent().getParent().getParent().getBounds();
-            Rectangle gggp = getParent().getParent().getParent().getParent().getBounds();
-            Rectangle ggp = getParent().getParent().getParent().getBounds();
-            Rectangle gp = getParent().getParent().getBounds();
-            Rectangle p = getParent().getBounds();
-            Rectangle s = getBounds();
-            final int rx = (int) (s.getX() + p.getX() + gp.getX() + ggp.getX() + gggp.getX() + ggggp.getX() + gggggp.getX());
-            final int ry = (int) (s.getY() + p.getY() + gp.getY() + ggp.getY() + gggp.getY() + ggggp.getY() + gggggp.getY());
 
-            label.rect.setBounds(rx, ry, w, h);
+            final JList<?> list = (JList<?>) SwingUtilities.getAncestorOfClass(JList.class, this);
+            if (list != null) {
+                final Point origin = SwingUtilities.convertPoint(this, 0, 0, list);
+                label.rect.setBounds(origin.x, origin.y, w, h);
+            }
             if (color != null) {
                 g.setColor(color);
                 g.fillRoundRect(2, 2, w, h, 4, 4);
