@@ -37,6 +37,7 @@ import de.unijena.bioinf.ms.frontend.subtools.middleware.MiddlewareAppOptions;
 import de.unijena.bioinf.ms.frontend.workflow.InstanceBufferFactory;
 import de.unijena.bioinf.ms.frontend.workflow.WorkflowBuilder;
 import de.unijena.bioinf.ms.gui.compute.jjobs.Jobs;
+import de.unijena.bioinf.ms.gui.dialogs.AotTrainingOverlay;
 import de.unijena.bioinf.ms.gui.utils.GuiUtils;
 import de.unijena.bioinf.ms.middleware.service.gui.GuiService;
 import de.unijena.bioinf.ms.middleware.service.projects.ProjectsProvider;
@@ -92,7 +93,7 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
      * representative Project Leyden AOT cache for the user's exact environment.
      */
     private static final String AOT_TRAIN_COMMAND = "aot-train";
-    public static final String AOT_TRAINING_PROPERTY = "de.unijena.bioinf.sirius.aot.training";
+    public static final String AOT_TRAINING_PROPERTY = AotTrainingOverlay.TRAINING_PROPERTY;
 
     private static MiddlewareAppOptions<?> middlewareOpts;
     private static CLIRootOptions rootOptions;
@@ -132,6 +133,9 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
             System.setProperty(AOT_TRAINING_PROPERTY, "true");
             boolean headlessTraining = (GraphicsEnvironment.isHeadless() || Arrays.stream(args).anyMatch("--headless"::equalsIgnoreCase))
                     && Arrays.stream(args).noneMatch("--no-headless"::equalsIgnoreCase);
+            // AotTrainingShutdownListener waits for the GUI unless told otherwise: without this, a headless run on a
+            // machine with a display (e.g. the installer's) waited its full timeout for a GUI that never starts
+            System.setProperty(AotTrainingShutdownListener.HEADLESS_PROPERTY, String.valueOf(headlessTraining));
             List<String> rewritten = new ArrayList<>(args.length + 2);
             for (String a : args) {
                 if (AOT_TRAIN_COMMAND.equalsIgnoreCase(a)) {
@@ -250,9 +254,13 @@ public class SiriusMiddlewareApplication extends SiriusCLIApplication implements
                     if (Arrays.stream(args).anyMatch(it -> it.equalsIgnoreCase("--gui") || it.equalsIgnoreCase("-g"))) {
                         GuiUtils.initUI();
                         // During AOT training use the fake (invisible) splash: it still initializes the
-                        // AWT framework (needed for jxbrowser) but keeps the training-mode overlay the
-                        // single visible indicator instead of flashing the normal splash too.
+                        // AWT framework (needed for jxbrowser) but keeps the training notice the single
+                        // visible indicator instead of flashing the normal splash too.
                         splashScreen = new Splash(true, aotTraining);
+                        // the installer's training run: its notice from the start, so the user sees during the
+                        // whole run that the installation is still being finalized (the GUI window comes late)
+                        if (aotTraining)
+                            Jobs.runEDTLater(AotTrainingOverlay::showNotice);
                     } else {
                         splashScreen = new Splash(true, true);
                         Jobs.runEDTLater(splashScreen::dispose);

@@ -19,75 +19,76 @@
 
 package de.unijena.bioinf.ms.gui.dialogs;
 
-import de.unijena.bioinf.ms.gui.mainframe.MainFrame;
+import de.unijena.bioinf.ms.frontend.splash.Splash;
+import de.unijena.bioinf.ms.gui.utils.GuiUtils;
 
 import javax.swing.*;
-import java.awt.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.MouseAdapter;
-import java.net.URL;
 
 /**
- * Used by the hidden {@code aot-train} installation run. The full GUI is rendered normally so the
- * Project Leyden AOT cache covers the real startup path, but the user must not mistake it for the
- * application launching, nor interact with the transient window. This:
+ * The notice of the AOT training run of the Windows installer ({@code aot-train}, a one-time step after the
+ * installation, about two minutes). The run renders the real GUI so that the Project Leyden AOT cache covers the
+ * actual startup path; the user must not mistake it for SIRIUS starting, nor interact with it. This:
  * <ol>
- *   <li>installs a transparent, event-swallowing glass pane so the fully rendered window stays
- *       visible ("watch it optimize") but cannot be interacted with, and</li>
- *   <li>shows a branded, always-on-top window that states this is a one-time installation step
- *       which closes by itself.</li>
+ *   <li>shows the splash, always on top, from the start of the run ({@link #showNotice()}); the text in its footer
+ *       states that this is a one-time installation step that closes by itself, and</li>
+ *   <li>blocks every GUI window the run opens ({@link #cover(JFrame)}): a transparent, event-swallowing glass pane
+ *       keeps the window visible but not interactive, and the notice stays in front of it.</li>
  * </ol>
- * Both are torn down automatically when the training run shuts down (all windows are disposed on
- * context close), so no explicit teardown handle is required.
+ * Everything goes away when the training run exits, so no explicit teardown is required. Call on the EDT.
  */
 public final class AotTrainingOverlay {
+
+    /** Set by the launcher (SiriusMiddlewareApplication) for an {@code aot-train} run. */
+    public static final String TRAINING_PROPERTY = "de.unijena.bioinf.sirius.aot.training";
+
+    private static JWindow notice;
+
+    /**
+     * Whether this is the installer's AOT training run: nothing in it may ask the user for anything.
+     */
+    public static boolean isTrainingRun() {
+        return Boolean.getBoolean(TRAINING_PROPERTY);
+    }
 
     private AotTrainingOverlay() {
     }
 
+    /**
+     * The notice window plus the blocking of the given window: for a GUI window the training run opens.
+     */
     public static void show(JFrame frame) {
-        blockInteraction(frame);
+        showNotice();
+        cover(frame);
+    }
 
-        JWindow overlay = new JWindow(frame);
-        overlay.setAlwaysOnTop(true);
-
-        JPanel content = new JPanel(new BorderLayout(0, 18));
-        content.setBorder(BorderFactory.createEmptyBorder(30, 40, 30, 40));
-
-        URL iconUrl = MainFrame.class.getResource("/icons/sirius_splash_scribble.gif");
-        if (iconUrl != null) {
-            // Scaled so the overlay is a clearly visible card (but still smaller than the full splash).
-            Image scaled = new ImageIcon(iconUrl).getImage().getScaledInstance(460, -1, Image.SCALE_SMOOTH);
-            content.add(new JLabel(new ImageIcon(scaled), SwingConstants.CENTER), BorderLayout.NORTH);
+    /**
+     * Shows the notice window, once: from the start of the training run, before any GUI window exists.
+     */
+    public static synchronized void showNotice() {
+        if (notice != null) {
+            notice.toFront();
+            return;
         }
+        // our look and feel, in case nothing set it up before (the launcher does)
+        GuiUtils.initUI();
+        // the normal splash (frameless, animated logo), with the notice in a large footer below it
+        Splash splash = new Splash(true, false);
+        splash.showNotice("Finalizing SIRIUS installation",
+                "Optimizing startup for your system. This one-time step takes about two minutes and closes by itself.");
+        splash.setAlwaysOnTop(true);
+        splash.toFront();
+        notice = splash;
+    }
 
-        JLabel title = new JLabel("Finalizing SIRIUS installation");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() + 6f));
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-
-        JLabel message = new JLabel("<html><div style='text-align:center;'>"
-                + "Optimizing startup performance for your system.<br>"
-                + "This one-time step runs automatically and closes when finished &ndash; no action needed."
-                + "</div></html>");
-        message.setHorizontalAlignment(SwingConstants.CENTER);
-
-        JPanel text = new JPanel(new BorderLayout(0, 6));
-        text.setOpaque(false);
-        text.add(title, BorderLayout.NORTH);
-        text.add(message, BorderLayout.CENTER);
-        content.add(text, BorderLayout.CENTER);
-
-        JProgressBar bar = new JProgressBar();
-        bar.setIndeterminate(true);
-        bar.setStringPainted(true);
-        bar.setString("Optimizing startup…");
-        content.add(bar, BorderLayout.SOUTH);
-
-        overlay.setContentPane(content);
-        overlay.pack();
-        overlay.setLocationRelativeTo(null);
-        overlay.setVisible(true);
-        overlay.toFront();
+    /**
+     * Blocks interaction with a GUI window of the training run and keeps the notice in front of it.
+     */
+    public static void cover(JFrame frame) {
+        blockInteraction(frame);
+        if (notice != null)
+            notice.toFront();
     }
 
     private static void blockInteraction(JFrame frame) {
@@ -107,7 +108,7 @@ public final class AotTrainingOverlay {
         frame.setGlassPane(blocker);
         blocker.setVisible(true);
 
-        // Keep keyboard focus away from the training window (it belongs to the overlay, if anywhere).
+        // Keep keyboard focus away from the training window (it belongs to the notice, if anywhere).
         frame.setFocusableWindowState(false);
     }
 }

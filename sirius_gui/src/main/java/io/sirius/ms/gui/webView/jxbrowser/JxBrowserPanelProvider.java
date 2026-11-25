@@ -75,6 +75,11 @@ public class JxBrowserPanelProvider extends BrowserPanelProvider<JxBrowserPanel>
                 .disableTouchMenu()
                 .enableIncognito() // no storage dir, all in memory, fresh state after every start.
                 .disableSandbox() // does not work on all linux systems.
+                // Since version 138, Chromium started with admin rights drops them and restarts itself; JxBrowser takes
+                // the exit of the first process for a failed start (ChromiumProcessStartupFailureException, exit code
+                // 0). That broke every elevated start: 'Run as administrator', and the AOT training of the Windows
+                // installer, which runs as SYSTEM. Chromium's own error message names this switch.
+                .addSwitch("--do-not-de-elevate")
 //                .userDataDir(Workspace.jxBrowserDir) do not store user data without sandbox/ just Incognito
                 .build();
 

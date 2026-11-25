@@ -50,8 +50,7 @@
   `--address 0.0.0.0` or set the `SERVER_ADDRESS` environment variable (API)
 - upgrade: Spring Boot 4.0.9 with Tomcat 11.0.27, Spring Framework 7.0.10 and Netty 4.2.19, and
   Swagger UI 5.34.1, which fix known vulnerabilities of the versions shipped before (API)
-- upgrade: the bundled Java runtime is 25.0.5.1 on Windows and macOS arm64, and 25.0.5 on Linux and macOS x64
-  (GUI, CLI and API)
+- upgrade: the bundled Java runtime is 25.0.5.1 on all platforms (GUI, CLI and API)
 - fix: on Windows, `sirius.exe` and `sirius-gui.exe` are signed now, not only the installer
 - change: libraries that SIRIUS does not use are no longer shipped: Apache Batik and FOP, the
   PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils, JUnit, Netty's HTTP/3 and

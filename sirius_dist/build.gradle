@@ -40,7 +40,16 @@ ext {
     } else if (siriusTargetPlatform.isWin()) {
         osName = siriusTargetPlatform == SiriusPlatform.WIN_x86_64 ? 'win-x64' : 'win-arm64'
         installerNameType = 'msi'
-        installerAppendix = "-${version.replace('-SNAPSHOT', '')}.$installerNameType".toString()
+        // The MSI version: Windows Installer compares only three parts, so all builds of 7.0.0 looked the same and
+        // got the same ProductCode (jpackage derives it from name, vendor and version): a newer build was refused as
+        // already installed (msiexec 1638). A CI build adds its pipeline number (siriusBuildNumber, dist.yml) as a
+        // fourth part, e.g. 7.0.0.3295; jpackage's own FindRelatedProducts compares all four, so a newer build
+        // replaces an older one. The fourth part may be at most 65535.
+        def winBuildNumber = findProperty('siriusBuildNumber')?.toString()?.trim()
+        if (winBuildNumber && !(winBuildNumber ==~ /\d{1,5}/ && winBuildNumber.toInteger() <= 65535))
+            throw new GradleException("siriusBuildNumber '${winBuildNumber}' is not a number from 0 to 65535")
+        msiVersion = version.replace('-SNAPSHOT', '') + (winBuildNumber ? ".${winBuildNumber}" : '')
+        installerAppendix = "-${msiVersion}.$installerNameType".toString()
     } else if (siriusTargetPlatform.isMac()) {
         osName = siriusTargetPlatform == SiriusPlatform.MAC_x86_64 ? 'macos-x64' : 'macos-arm64'
         installerNameType = 'pkg'
@@ -62,8 +71,8 @@ ext {
             break
         case DistJRE.JBR_JCEF:
         case DistJRE.JBR_FT:
-            jbr_jre_version = '25.0.5.0.3' //jre_version, JBR has no 25.0.5.1 yet
-            jre_distributor_version = 'b700.17'//'b635.78'//'b432.48'//'b329.72'//'b895.149'//'b1038.71'//'b1138.52'
+            jbr_jre_version = jre_version
+            jre_distributor_version = 'b635.102'//'b700.17'//'b635.78'//'b432.48'//'b329.72'//'b895.149'//'b1038.71'//'b1138.52'
             jre_mac_prefix = "Contents/Home"
             jre_fname = "jbr_${DistJRE.JBR_FT?"ft":jcef}-${jbr_jre_version}-${siriusTargetPlatform.jbrClassifier().get()}-${jre_distributor_version}.tar.gz"
             jre_download_base_link = "https://cache-redirector.jetbrains.com/intellij-jbr/"
@@ -78,9 +87,8 @@ ext {
             //https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.3%2B9/OpenJDK25U-jdk_x64_mac_hotspot_25.0.3_9.tar.gz
             //https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jre_x64_mac_hotspot_21.0.8_9.tar.gz
             jre_mac_prefix = "Contents/Home"
-            // jre_version, once Temurin has it for both: 25.0.5.1 is published for macOS arm64 only so far
-            def (temurin_jre_version, temurin_build) = siriusTargetPlatform == SiriusPlatform.MAC_ARM64 ? ['25.0.5.1', '2'] : ['25.0.5', '8']
-            jre_distributor_version = temurin_build // build number, not always the same across updates
+            def temurin_jre_version = jre_version
+            jre_distributor_version = '2' // build number, not always the same across updates
             jre_fname = "jdk-${temurin_jre_version}%2B${jre_distributor_version}/OpenJDK${jre_major}U-jre_${siriusTargetPlatform.adoptClassifier().get()}_hotspot_${temurin_jre_version}_${jre_distributor_version}.${siriusTargetPlatform.isWin() ? "zip" : "tar.gz"}"
             jre_download_base_link = "https://github.com/adoptium/temurin${jre_major}-binaries/releases/download/"
             break;
@@ -402,6 +410,12 @@ subprojects {
         linuxMenuGroup = ['Applications', 'Science']
         debPackageMaintaner = 'info@bright-giant.com'
 
+        // the publisher, and the exact build (CI: the build stamp <version>-<build time>-<commit>, from dist.yml; local
+        // builds: the version): shown e.g. in Windows' Programs and Features as publisher and comment, so that two
+        // builds of the same version can be told apart
+        vendor = 'Bright Giant GmbH'
+        appDescription = "SIRIUS ${findProperty('siriusBuildStamp') ?: siriusFrontendVersion}".toString()
+
         //win
         winUpdateUUID = '5e660105-397c-4ab7-8d7e-69b4ce2c9564'
         winMenuGroup = 'SIRIUS'
@@ -547,7 +561,9 @@ abstract class AppImage extends DefaultTask {
         group = "jpDist"
         imageName = project.name
         jvmArgs = []
-        version = project.siriusTargetPlatform.isLinux() ? project.siriusFrontendVersion : project.siriusFrontendVersion.replace('-SNAPSHOT', '')
+        version = project.siriusTargetPlatform.isLinux() ? project.siriusFrontendVersion
+                : project.siriusTargetPlatform.isWin() ? project.msiVersion.toString()
+                : project.siriusFrontendVersion.replace('-SNAPSHOT', '')
         winConsole = false
     }
 
@@ -669,6 +685,10 @@ abstract class AppInstaller extends DefaultTask {
     public AppImage distImg
     public String[] types
     public File licenseFile
+    /** --vendor: the publisher of the package */
+    public String vendor = null
+    /** --description: e.g. the comment of the Windows installation (not 'description': every task has one) */
+    public String appDescription = null
 
     public boolean winDirChooser = true
     public boolean winMenu = true
@@ -746,6 +766,11 @@ abstract class AppInstaller extends DefaultTask {
 //                '--install-dirr'
         ]
 
+
+        if (vendor != null && !vendor.isBlank())
+            paras += ['--vendor', vendor]
+        if (appDescription != null && !appDescription.isBlank())
+            paras += ['--description', appDescription]
 
         if (project.siriusTargetPlatform.isWin()) {
             //specify temp directory inside project
