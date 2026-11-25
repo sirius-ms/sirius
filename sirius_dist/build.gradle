@@ -410,10 +410,11 @@ subprojects {
         linuxMenuGroup = ['Applications', 'Science']
         debPackageMaintaner = 'info@bright-giant.com'
 
-        // the publisher, and the exact build (the CI build stamp, see sirius_cli/build.gradle): shown e.g. in Windows'
-        // Programs and Features as publisher and comment, so that two builds of the same version can be told apart
+        // the publisher, and the exact build (CI: the build stamp <version>-<build time>-<commit>, from dist.yml; local
+        // builds: the version): shown e.g. in Windows' Programs and Features as publisher and comment, so that two
+        // builds of the same version can be told apart
         vendor = 'Bright Giant GmbH'
-        appDescription = "SIRIUS ${findProperty('siriusBuildStamp') ?: project.version}".toString()
+        appDescription = "SIRIUS ${findProperty('siriusBuildStamp') ?: siriusFrontendVersion}".toString()
 
         //win
         winUpdateUUID = '5e660105-397c-4ab7-8d7e-69b4ce2c9564'
