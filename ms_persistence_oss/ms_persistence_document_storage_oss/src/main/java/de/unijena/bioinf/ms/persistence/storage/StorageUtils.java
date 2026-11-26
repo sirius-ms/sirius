@@ -47,7 +47,11 @@ import lombok.val;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
+import java.net.URI;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
+import java.nio.file.InvalidPathException;
+import java.util.regex.Pattern;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -81,10 +85,13 @@ public class StorageUtils {
         exp.setPrecursorIonType(PrecursorIonType.unknown(feature.getCharge()));
 
         feature.getDataSource().ifPresent(s -> {
+            URI sourceUri = sourceUri(s.getSource(), FileSystems.getDefault());
+            if (sourceUri == null)
+                return;
             if (s.getFormat() == DataSource.Format.JENA_MS)
-                exp.setSource(new MsFileSource(Path.of(s.getSource()).toUri()));
+                exp.setSource(new MsFileSource(sourceUri));
             else
-                exp.setSource(new SpectrumFileSource(Path.of(s.getSource()).toUri()));
+                exp.setSource(new SpectrumFileSource(sourceUri));
         });
         exp.setAnnotation(RetentionTime.class, feature.getRetentionTime());
         de.unijena.bioinf.ChemistryBase.ms.DetectedAdducts adduct = toMs2ExpAnnotation(feature.getDetectedAdducts());
@@ -92,6 +99,33 @@ public class StorageUtils {
         de.unijena.bioinf.ChemistryBase.ms.DetectedElements elems = toMs2ExpAnnotation(feature.getDetectedElements());
         if (elems!=null) exp.setAnnotation(de.unijena.bioinf.ChemistryBase.ms.DetectedElements.class, elems);
         return exp;
+    }
+
+    /** A Windows path written as the path of a URI: {@code /C:/...}. */
+    private static final Pattern WINDOWS_PATH_WITH_LEADING_SLASH = Pattern.compile("^/[A-Za-z]:[/\\\\].*");
+
+    /**
+     * The URI of a feature's stored source file, or {@code null} if the source is no path on the given file system.
+     * Files uploaded over the API are kept in an in-memory file system, and on Windows their source was stored as
+     * {@code /C:/...}, which is no Windows path (GitHub #287). The source is informative only, so a feature whose
+     * source cannot be read is computed without one.
+     */
+    static @Nullable URI sourceUri(@Nullable String source, FileSystem fileSystem) {
+        if (source == null)
+            return null;
+        try {
+            return fileSystem.getPath(source).toUri();
+        } catch (InvalidPathException e) {
+            if (WINDOWS_PATH_WITH_LEADING_SLASH.matcher(source).matches()) {
+                try {
+                    return fileSystem.getPath(source.substring(1)).toUri();
+                } catch (InvalidPathException ignored) {
+                    // fall through to the warning below
+                }
+            }
+            log.warn("Source '{}' of a feature is no valid path. Continuing without it: {}", source, e.getMessage());
+            return null;
+        }
     }
 
     public static AlignedFeatures fromMs2Experiment(Ms2Experiment exp) {
