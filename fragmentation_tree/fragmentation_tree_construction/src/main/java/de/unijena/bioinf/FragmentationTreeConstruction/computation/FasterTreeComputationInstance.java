@@ -42,6 +42,7 @@ import de.unijena.bioinf.elgordo.LipidSpecies;
 import de.unijena.bioinf.jjobs.BasicJJob;
 import de.unijena.bioinf.jjobs.BasicMasterJJob;
 import de.unijena.bioinf.jjobs.JJob;
+import de.unijena.bioinf.jjobs.InterruptionCheck;
 import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.annotations.DecompositionList;
 import de.unijena.bioinf.sirius.annotations.SpectralRecalibration;
@@ -109,9 +110,17 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
     }
 
     private ProcessedInput score() {
+        try {
+            return score(() -> {});
+        } catch (InterruptedException e) {
+            throw new IllegalStateException("cannot happen: the check never throws", e);
+        }
+    }
+
+    private ProcessedInput score(InterruptionCheck interruptionCheck) throws InterruptedException {
         if (state <= 2) {
-            this.pinput = analyzer.performDecomposition(pinput);
-            this.pinput = analyzer.performPeakScoring(pinput);
+            this.pinput = analyzer.performDecomposition(pinput, interruptionCheck);
+            this.pinput = analyzer.performPeakScoring(pinput, interruptionCheck);
             state = 3;
         }
         return pinput;
@@ -156,7 +165,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
     @Override
     protected FinalResult compute() throws Exception {
         configureProgress(0, 2, 1);
-        score();
+        score(this::checkForInterruption);
 
         startTimeMillis = System.currentTimeMillis();
 //        secondsPerInstance = timeout.getNumberOfSecondsPerInstance();
@@ -342,7 +351,8 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
                     } else {
                         pinput.setAnnotation(Beautified.class, Beautified.inProcess(inc));
                     }
-                    beautify[K] = submitSubJob(new ExactJob(recalibrated[K], useHeuristicOnly ? getHeuristicTreeBuilder() : analyzer.getTreeBuilder()));
+                    // the instance's deadline, so that beautification stops when the instance times out
+                    beautify[K] = submitSubJob((ExactJob) new ExactJob(recalibrated[K], useHeuristicOnly ? getHeuristicTreeBuilder() : analyzer.getTreeBuilder()).withEndTime(getEndTime()));
                 }
 
                 checkForInterruption();
@@ -483,7 +493,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
         @Override
         protected ExactResult compute() throws Exception {
             final ProcessedInput input = template.input == null ? pinput : template.input;
-            final FGraph graph = treeBuilder instanceof ExtendedCriticalPathHeuristicTreeBuilder ? analyzer.buildGraphWithoutReduction(pinput, template.decomposition) : analyzer.buildGraph(pinput, template.decomposition);
+            final FGraph graph = treeBuilder instanceof ExtendedCriticalPathHeuristicTreeBuilder ? analyzer.buildGraphWithoutReduction(pinput, template.decomposition, this::checkForInterruption) : analyzer.buildGraph(pinput, template.decomposition, this::checkForInterruption);
             checkForInterruption();
             final TreeBuilder.Result tree = treeBuilder.computeTree().withMultithreading(1).withTimeLimit(Math.min(restTimeSec(), secsPerTree))/*.withMinimalScore(template.score - 1e-3).withTemplate(template.tree)*/.solve(pinput, graph);
             checkForInterruption();
@@ -504,7 +514,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
 
         @Override
         protected ExactResult compute() throws Exception {
-            FGraph graph = analyzer.buildGraph(pinput, template.decomposition);
+            FGraph graph = analyzer.buildGraph(pinput, template.decomposition, this::checkForInterruption);
             // TODO: we recompute the tree. Is that really a good idea?
             // Find a better solution
             checkForInterruption();
@@ -532,7 +542,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
 
         @Override
         protected ExactResult compute() throws Exception {
-            final FGraph graph = treeBuilder instanceof ExtendedCriticalPathHeuristicTreeBuilder ? analyzer.buildGraphWithoutReduction(pinput, decomposition) : analyzer.buildGraph(pinput, decomposition);
+            final FGraph graph = treeBuilder instanceof ExtendedCriticalPathHeuristicTreeBuilder ? analyzer.buildGraphWithoutReduction(pinput, decomposition, this::checkForInterruption) : analyzer.buildGraph(pinput, decomposition, this::checkForInterruption);
             checkForInterruption();
 //            System.err.println(Objects.toString(treeBuilder));
             final FTree tree = treeBuilder.computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pinput, graph).tree;
@@ -606,14 +616,14 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
         pin.setAnnotation(TreeSizeScorer.TreeSizeBonus.class, pinput.getAnnotationOrNull(TreeSizeScorer.TreeSizeBonus.class));
         // we have to completely rescore the input...
         checkForInterruption();
-        analyzer.performDecomposition(pin);
+        analyzer.performDecomposition(pin, this::checkForInterruption);
         checkForInterruption();
-        analyzer.performPeakScoring(pin);
+        analyzer.performPeakScoring(pin, this::checkForInterruption);
         if (!pin.hasAnnotation(DecompositionList.class) || pin.getAnnotationOrThrow(DecompositionList.class).getDecompositions().isEmpty() || !pin.getAnnotationOrThrow(DecompositionList.class).getDecompositions().get(0).equals(decomp)){
             logWarn("Could not recreate decomposiion during recalibration for " + input.getExperimentInformation().getName() + ". Falling back to non recalibrated tree.");
             return new ExactResult(input, decomp, null, tree, tree.getTreeWeight());
         }
-        final FGraph graph = analyzer.buildGraph(pin, decomp);
+        final FGraph graph = analyzer.buildGraph(pin, decomp, this::checkForInterruption);
         graph.addAnnotation(SpectralRecalibration.class, rec);
         checkForInterruption();
         final TreeBuilder.Result recal = builder.computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pin, graph);
@@ -636,7 +646,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
         } else {
             //todo we could skip recomputing heuristic tree but mapping from source tree is missing here
             pin.setAnnotation(SpectralRecalibration.class, SpectralRecalibration.none());
-            final FGraph origGraph = origGraphOrNull == null ? analyzer.buildGraph(pinput, decomp) : origGraphOrNull;
+            final FGraph origGraph = origGraphOrNull == null ? analyzer.buildGraph(pinput, decomp, this::checkForInterruption) : origGraphOrNull;
             checkForInterruption();
             finalTree = finalBuilder.computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pin, origGraph);
             checkForInterruption();

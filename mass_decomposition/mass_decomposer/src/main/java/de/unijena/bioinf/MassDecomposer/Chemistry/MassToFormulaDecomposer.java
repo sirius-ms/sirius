@@ -28,6 +28,7 @@ import de.unijena.bioinf.MassDecomposer.DecompIterator;
 import de.unijena.bioinf.MassDecomposer.Interval;
 import de.unijena.bioinf.MassDecomposer.RangeMassDecomposer;
 import de.unijena.bioinf.MassDecomposer.ValencyAlphabet;
+import de.unijena.bioinf.jjobs.InterruptionCheck;
 
 import java.util.*;
 
@@ -106,6 +107,30 @@ public class MassToFormulaDecomposer extends RangeMassDecomposer<Element> {
 
         return decomposeToFormulas(mass, ionization, massTolerance, getBoundaries(constraints), FormulaFilterList.create(constraints.getFilters()));
     }
+
+    public List<MolecularFormula> decomposeToFormulas(double measuredMass, Ionization ionization, double massTolerance, FormulaConstraints constraints, InterruptionCheck interruptionCheck) throws InterruptedException {
+        if (measuredMass < 0d)
+            throw new IllegalArgumentException("Expect positive mass for decomposition: " + measuredMass);
+        final FormulaFilter filter = FormulaFilterList.create(constraints.getFilters());
+        final double neutralMass = ionization.subtractFromMass(measuredMass);
+        final List<int[]> decompositions = super.decompose(Math.max(0, neutralMass - massTolerance), neutralMass + massTolerance, getBoundaries(constraints));
+        interruptionCheck.check();
+        final ArrayList<MolecularFormula> formulas = new ArrayList<MolecularFormula>(decompositions.size());
+        int sinceCheck = 0;
+        for (int[] ary : decompositions) {
+            if (++sinceCheck == CHECK_INTERVAL) {
+                interruptionCheck.check();
+                sinceCheck = 0;
+            }
+            final MolecularFormula formula = alphabet.decompositionToFormula(ary);
+            if (filter != null && !filter.isValid(formula, ionization)) continue;
+            formulas.add(formula);
+        }
+        return formulas;
+    }
+
+    /** Number of formulas between two interruption checks. */
+    private static final int CHECK_INTERVAL = 4096;
 
     public List<MolecularFormula> decomposeToFormulas(double mass, Ionization ionization, Deviation deviation, FormulaConstraints constraints) {
 

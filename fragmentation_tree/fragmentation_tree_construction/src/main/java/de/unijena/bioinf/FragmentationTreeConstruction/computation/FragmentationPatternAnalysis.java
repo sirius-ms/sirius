@@ -54,6 +54,7 @@ import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.ProcessedPeak;
 import de.unijena.bioinf.sirius.annotations.DecompositionList;
 import de.unijena.bioinf.sirius.annotations.SpectralRecalibration;
+import de.unijena.bioinf.jjobs.InterruptionCheck;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import gnu.trove.map.hash.TObjectLongHashMap;
 import gnu.trove.procedure.TLongProcedure;
@@ -137,6 +138,24 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
         return siriusPlugins.containsKey(pluginClass);
     }
 
+    /** Number of decompositions or edges between two interruption checks. */
+    private static final int CHECK_INTERVAL = 4096;
+
+    private static final InterruptionCheck NO_INTERRUPTION_CHECK = () -> {};
+
+    private interface Interruptible<T> {
+        T run() throws InterruptedException;
+    }
+
+    /** Runs a computation with {@link #NO_INTERRUPTION_CHECK}, which never throws. */
+    private static <T> T withoutInterruption(Interruptible<T> computation) {
+        try {
+            return computation.run();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException("cannot happen: the check never throws", e);
+        }
+    }
+
     /**
      * Adds all annotations to ProcessedInput which are necessary for graph building
      */
@@ -152,6 +171,10 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
      * Decompose each peak as well as the parent peak
      */
     public ProcessedInput performDecomposition(ProcessedInput input) {
+        return withoutInterruption(() -> performDecomposition(input, NO_INTERRUPTION_CHECK));
+    }
+
+    public ProcessedInput performDecomposition(ProcessedInput input, InterruptionCheck interruptionCheck) throws InterruptedException {
         siriusPlugins.values().forEach(p->p.afterPreprocessing(input));
         siriusPlugins.values().forEach(p->p.beforeDecomposing(input));
 
@@ -260,6 +283,7 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
 
         int j = 0;
         for (ProcessedPeak peak : processedPeaks.subList(0, processedPeaks.size() - 1)) {
+            interruptionCheck.check();
             peak.setIndex(j++);
             final List<Decomposition> decompositions = new ArrayList<>();
             final double mz = recalibration.recalibrate(peak);
@@ -268,7 +292,7 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
                 if (mass > 0) {
                     final HashSet<MolecularFormula> formulas = new HashSet<>();
                     for (int D=0; D < decomposers.size(); ++D) {
-                        formulas.addAll(decomposers.get(D).decomposeToFormulas(mz, ion, fragmentDeviation.absoluteFor(peak.getMass()), constraintList.get(D)));
+                        formulas.addAll(decomposers.get(D).decomposeToFormulas(mz, ion, fragmentDeviation.absoluteFor(peak.getMass()), constraintList.get(D), interruptionCheck));
                     }
                     for (MolecularFormula f : formulas){
                         decompositions.add(new Decomposition(f, ion, 0d));
@@ -363,6 +387,10 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
      * Scores each peak. Expects a decomposition list
      */
     public ProcessedInput performPeakScoring(ProcessedInput input) {
+        return withoutInterruption(() -> performPeakScoring(input, NO_INTERRUPTION_CHECK));
+    }
+
+    public ProcessedInput performPeakScoring(ProcessedInput input, InterruptionCheck interruptionCheck) throws InterruptedException {
         siriusPlugins.values().forEach(p->p.beforePeakScoring(input));
         final List<ProcessedPeak> processedPeaks = input.getMergedPeaks();
         final ProcessedPeak parentPeak = input.getParentPeak();
@@ -389,10 +417,16 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
         {
             final ArrayList<Object> preparations = new ArrayList<Object>(decompositionScorers.size());
             for (DecompositionScorer<?> scorer : decompositionScorers) preparations.add(scorer.prepare(input));
+            int sinceCheck = 0;
             for (int i = 0; i < processedPeaks.size() - 1; ++i) {
+                interruptionCheck.check();
                 final DecompositionList decomps = decomp.get(processedPeaks.get(i));
                 final ArrayList<Decomposition> scored = new ArrayList<Decomposition>(decomps.getDecompositions().size());
                 for (Decomposition f : decomps.getDecompositions()) {
+                    if (++sinceCheck == CHECK_INTERVAL) {
+                        interruptionCheck.check();
+                        sinceCheck = 0;
+                    }
                     double score = 0d;
                     int k = 0;
                     for (DecompositionScorer<?> scorer : decompositionScorers) {
@@ -727,10 +761,14 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
     }
 
     public FGraph buildGraphWithoutReduction(ProcessedInput input, Decomposition candidate) {
-        return buildGraphWithoutReduction(input,candidate,true);
+        return withoutInterruption(() -> buildGraphWithoutReduction(input, candidate, NO_INTERRUPTION_CHECK));
     }
 
-    private FGraph buildGraphWithoutReduction(ProcessedInput input, Decomposition candidate, boolean topologicalSort) {
+    public FGraph buildGraphWithoutReduction(ProcessedInput input, Decomposition candidate, InterruptionCheck interruptionCheck) throws InterruptedException {
+        return buildGraphWithoutReduction(input, candidate, true, interruptionCheck);
+    }
+
+    private FGraph buildGraphWithoutReduction(ProcessedInput input, Decomposition candidate, boolean topologicalSort, InterruptionCheck interruptionCheck) throws InterruptedException {
         // build Graph
         siriusPlugins.values().forEach(p->p.beforeGraphBuilding(input));
         final LossValidator validator = new LossValidator.Combination(siriusPlugins.values().stream().map(p->p.filterLossesInGraph(input, candidate)).filter(p->p!=null).collect(Collectors.toList()));
@@ -741,11 +779,11 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
         }
         final FGraph graph = graphBuilder.fillGraph(input,
                 graphBuilder.addRoot(graphBuilder.initializeEmptyGraph(input),
-                        input.getParentPeak(), Collections.singletonList(candidate)),ionModes,validator);
+                        input.getParentPeak(), Collections.singletonList(candidate)),ionModes,validator,interruptionCheck);
         graph.setAnnotation(PrecursorIonType.class, PrecursorIonType.getPrecursorIonType(candidate.getIon()));
         siriusPlugins.values().forEach(p->p.afterGraphBuilding(input,graph));
         siriusPlugins.values().forEach(p->p.transferAnotationsFromInputToGraph(input,graph));
-        final FGraph scoredGraph = performGraphScoring(input, graph);
+        final FGraph scoredGraph = performGraphScoring(input, graph, interruptionCheck);
         siriusPlugins.values().forEach(p->p.afterGraphScoring(input,scoredGraph));
         if (topologicalSort) {
             ensureTopologicalOrder(input, graph);
@@ -839,7 +877,13 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
     }
 
     public FGraph buildGraph(ProcessedInput input, Decomposition candidate) {
-        return performGraphReduction(buildGraphWithoutReduction(input,candidate,true),0d);
+        return withoutInterruption(() -> buildGraph(input, candidate, NO_INTERRUPTION_CHECK));
+    }
+
+    public FGraph buildGraph(ProcessedInput input, Decomposition candidate, InterruptionCheck interruptionCheck) throws InterruptedException {
+        final FGraph graph = buildGraphWithoutReduction(input, candidate, true, interruptionCheck);
+        interruptionCheck.check();
+        return performGraphReduction(graph, 0d);
     }
 
     public FGraph performGraphReduction(FGraph fragments, double lowerbound) {
@@ -1079,6 +1123,10 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
     }
 
     public FGraph performGraphScoring(ProcessedInput input, FGraph graph) {
+        return withoutInterruption(() -> performGraphScoring(input, graph, NO_INTERRUPTION_CHECK));
+    }
+
+    public FGraph performGraphScoring(ProcessedInput input, FGraph graph, InterruptionCheck interruptionCheck) throws InterruptedException {
         // score graph
         final Iterator<Loss> edges = graph.lossIterator();
         final Scoring scoring = input.getAnnotationOrThrow(Scoring.class);
@@ -1093,7 +1141,12 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
         final FragmentAnnotation<Decomposition> decompositionFragmentAnnotation = graph.getFragmentAnnotationOrThrow(Decomposition.class);
         //final FragmentAnnotation<ProcessedPeak> peakAno = graph.getFragmentAnnotationOrThrow(ProcessedPeak.class);
         for (int i = 0; i < precomputeds.length; ++i) precomputeds[i] = lossScorers[i].prepare(input,graph);
+        int sinceCheck = 0;
         while (edges.hasNext()) {
+            if (++sinceCheck == CHECK_INTERVAL) {
+                interruptionCheck.check();
+                sinceCheck = 0;
+            }
             final Loss loss = edges.next();
             final boolean isArtificial = loss.isArtificial();
             final Fragment u = loss.getSource();

@@ -26,6 +26,7 @@ import de.unijena.bioinf.ChemistryBase.ms.ft.FGraph;
 import de.unijena.bioinf.ChemistryBase.ms.ft.model.Decomposition;
 import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.ProcessedPeak;
+import de.unijena.bioinf.jjobs.InterruptionCheck;
 
 import java.util.Set;
 
@@ -38,4 +39,12 @@ public interface GraphBuilder {
     FGraph addRoot(FGraph graph, ProcessedPeak peak, Iterable<Decomposition> pmds);
 
     FGraph fillGraph(ProcessedInput input, FGraph graph, Set<Ionization> allowedIonModes, LossValidator validator);
+
+    /** Builders without checks of their own only check before and after. */
+    default FGraph fillGraph(ProcessedInput input, FGraph graph, Set<Ionization> allowedIonModes, LossValidator validator, InterruptionCheck interruptionCheck) throws InterruptedException {
+        interruptionCheck.check();
+        final FGraph filled = fillGraph(input, graph, allowedIonModes, validator);
+        interruptionCheck.check();
+        return filled;
+    }
 }
