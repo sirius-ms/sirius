@@ -22,6 +22,7 @@ package de.unijena.bioinf.ms.frontend.core;
 import de.unijena.bioinf.ChemistryBase.fp.MaskedFingerprintVersion;
 import de.unijena.bioinf.ChemistryBase.jobs.SiriusJobs;
 import de.unijena.bioinf.ChemistryBase.utils.FileUtils;
+import de.unijena.bioinf.ChemistryBase.utils.SiriusTempFiles;
 import de.unijena.bioinf.FragmentationTreeConstruction.computation.tree.TreeBuilderFactory;
 import de.unijena.bioinf.auth.AuthService;
 import de.unijena.bioinf.auth.AuthServices;
@@ -261,6 +262,9 @@ public abstract class ApplicationCore {
             DEFAULT_LOGGER.debug("LD_LIBRARY_PATH = {}", System.getenv("LD_LIBRARY_PATH"));
             DEFAULT_LOGGER.debug("java.class.path = {}", System.getProperty("java.class.path"));
             DEFAULT_LOGGER.info("Sirius Workspace Successfully initialized at: {}", WORKSPACE.toAbsolutePath());
+            DEFAULT_LOGGER.info("Temporary files are stored in: {}", SiriusTempFiles.root().toAbsolutePath());
+            // what crashed or killed runs left behind; in the background, so startup does not wait for it
+            SiriusTempFiles.sweepInBackground();
 
 
             PropertyManager.setProperty("de.unijena.bioinf.sirius.versionString", (version != null) ? "SIRIUS " + version : "SIRIUS <Version Unknown>");

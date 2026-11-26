@@ -843,9 +843,13 @@ public class FileUtils {
         return createTmpProjectSpaceLocation(ext, FileSystems.getDefault());
     }
 
+    /**
+     * A new location for a temporary project: in the {@link SiriusTempFiles#projectsDir() temporary projects
+     * directory} on the default file system, in {@code java.io.tmpdir} on any other.
+     */
     public static Path createTmpProjectSpaceLocation(@Nullable String ext, @NotNull FileSystem fs) {
-        String tmpDir = System.getProperty("java.io.tmpdir");
-        return fs.getPath(tmpDir).resolve("sirius-tmp-project-" + TSID.fast() + (ext == null || ext.isBlank() ? "": (ext.startsWith(".") ? ext : ("." + ext))));
+        Path tmpDir = fs.equals(FileSystems.getDefault()) ? SiriusTempFiles.projectsDir() : fs.getPath(System.getProperty("java.io.tmpdir"));
+        return tmpDir.resolve(SiriusTempFiles.TEMP_PROJECT_PREFIX + TSID.fast() + (ext == null || ext.isBlank() ? "": (ext.startsWith(".") ? ext : ("." + ext))));
     }
 
     public static Path newTempFile(@NotNull String directory, @NotNull String prefix, @NotNull String suffix) {
@@ -859,8 +863,13 @@ public class FileUtils {
         return newTempFile(prefix,suffix,FileSystems.getDefault());
     }
 
+    /**
+     * A new temporary file name: in the {@link SiriusTempFiles#sessionDir() temporary directory of this process} on the
+     * default file system, which is deleted when the process exits, in {@code java.io.tmpdir} on any other.
+     */
     public static Path newTempFile(@NotNull String prefix, @NotNull String suffix, @NotNull FileSystem fs) {
-        return newTempFile(System.getProperty("java.io.tmpdir"), prefix, suffix, fs);
+        String directory = fs.equals(FileSystems.getDefault()) ? SiriusTempFiles.sessionDir().toString() : System.getProperty("java.io.tmpdir");
+        return newTempFile(directory, prefix, suffix, fs);
     }
 
     public static <R> R listAndClose(Path p, Function<Stream<Path>, R> tryWith) throws IOException {

@@ -22,6 +22,7 @@ package de.unijena.bioinf.lcms;
 
 import de.unijena.bioinf.ChemistryBase.ms.utils.SimpleSpectrum;
 import de.unijena.bioinf.ChemistryBase.ms.utils.Spectrums;
+import de.unijena.bioinf.ChemistryBase.utils.SiriusTempFiles;
 import de.unijena.bioinf.model.lcms.Scan;
 import gnu.trove.map.hash.TIntIntHashMap;
 
@@ -60,7 +61,7 @@ public class MemoryFileStorage implements SpectrumStorage {
             if (writableChannel!=null) {
                 writableChannel.close();
             }
-            writableChannel = FileChannel.open(File.createTempFile("sirius_spectrum", ".binary").toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE);
+            writableChannel = FileChannel.open(File.createTempFile("sirius_spectrum", ".binary", SiriusTempFiles.sessionDir().toFile()).toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE);
             this.buffer = writableChannel.map(FileChannel.MapMode.READ_WRITE, 0, bytes);
             tempStorage.scan2spectrum.forEachEntry((i, s) -> {
                 offsets.put(i, buffer.position());
