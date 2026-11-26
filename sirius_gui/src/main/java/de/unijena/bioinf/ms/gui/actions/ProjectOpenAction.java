@@ -19,7 +19,6 @@
 
 package de.unijena.bioinf.ms.gui.actions;
 
-import de.unijena.bioinf.ChemistryBase.utils.FileUtils;
 import de.unijena.bioinf.ms.frontend.core.SiriusProperties;
 import de.unijena.bioinf.ms.gui.SiriusGui;
 import de.unijena.bioinf.ms.gui.compute.jjobs.Jobs;
@@ -29,6 +28,7 @@ import de.unijena.bioinf.ms.gui.dialogs.ErrorWithDetailsDialog;
 import de.unijena.bioinf.ms.gui.dialogs.WarningDialog;
 import de.unijena.bioinf.ms.gui.io.filefilter.NoSQLProjectFileFilter;
 import de.unijena.bioinf.ms.properties.PropertyManager;
+import de.unijena.bioinf.projectspace.ProjectSpaceManager;
 import de.unijena.bioinf.jjobs.JobProgressEvent;
 import de.unijena.bioinf.jjobs.TinyBackgroundJJob;
 import io.sirius.ms.sdk.model.Job;
@@ -117,9 +117,10 @@ public class ProjectOpenAction extends AbstractGuiAction {
 
     public synchronized void openProject(@NotNull String projectId, @NotNull Path projectPath, @Nullable Boolean closeCurrent) {
         try {
-            String pidInput = FileUtils.sanitizeFilename(projectId);
+            // any file name opens: the id only names the project while it is open, the file keeps its name
+            String pidInput = ProjectSpaceManager.projectIdFromFileName(projectId);
             if (!pidInput.equals(projectId))
-                LoggerFactory.getLogger(getClass()).warn("Changed pid from '{}' to '{};, to respect name restrictions", projectId, pidInput);
+                LoggerFactory.getLogger(getClass()).info("Opening '{}' as project '{}', since a project id may only contain letters, digits, '_' and '-'.", projectPath.getFileName(), pidInput);
             String pid = Jobs.runInBackgroundAndLoad(gui.getMainFrame(), "Opening '" + projectPath.getFileName() + "'...",
                     new TinyBackgroundJJob<String>() {
                         @Override
@@ -187,8 +188,12 @@ public class ProjectOpenAction extends AbstractGuiAction {
 
             openProjectByID(pid, closeCurrent);
         } catch (ExecutionException e) {
-            LoggerFactory.getLogger(getClass()).error("Error when opening project!", e);
-            Jobs.runEDTLater(() -> new ErrorWithDetailsDialog(gui.getMainFrame(), gui.getSiriusClient().unwrapErrorMessage(e), e));
+            LoggerFactory.getLogger(getClass()).error("Could not open project '{}'.", projectPath.toAbsolutePath(), e);
+            String reason = gui.getSiriusClient().unwrapErrorResponse(e)
+                    .map(problem -> Objects.requireNonNullElse(problem.getDetail(), problem.getTitle()))
+                    .orElseGet(() -> gui.getSiriusClient().unwrapErrorMessage(e));
+            Jobs.runEDTLater(() -> new ErrorWithDetailsDialog(gui.getMainFrame(),
+                    "Could not open '" + projectPath.getFileName() + "'.\n" + reason, e));
         }
     }
 

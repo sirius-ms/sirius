@@ -112,7 +112,8 @@ public interface ProjectsProvider<P extends Project> extends DisposableBean {
 
     default String validateId(String projectId){
         if (!PROJECT_FILENAME_VALIDATOR.matcher(projectId).matches())
-            throw new IllegalArgumentException("Illegal ProjectId. ProjectId must match " + PROJECT_FILENAME_VALIDATOR.pattern());
+            throw new IllegalArgumentException("Illegal project id '" + projectId
+                    + "'. A project id may only contain letters, digits, '_' and '-' (" + PROJECT_FILENAME_VALIDATOR.pattern() + ").");
         return projectId;
     }
 }
