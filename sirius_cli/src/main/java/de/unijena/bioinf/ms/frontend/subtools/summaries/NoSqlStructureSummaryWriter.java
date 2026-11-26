@@ -39,6 +39,7 @@ class NoSqlStructureSummaryWriter extends SummaryTable {
             "ConfidenceScoreExact",
             "ConfidenceScoreApproximate",
             "CSI:FingerIDScore",
+            "TanimotoSimilarity",
             "ZodiacScore",
             "SiriusScoreNormalized",
             "SiriusScore",
@@ -80,6 +81,7 @@ class NoSqlStructureSummaryWriter extends SummaryTable {
         row.add(searchResult.getConfidenceExact());
         row.add(searchResult.getConfidenceApprox());
         row.add(match.getCsiScore());
+        row.add(match.getTanimotoSimilarity());
         row.add(fc.getZodiacScore());
         row.add(fc.getSiriusScoreNormalized());
         row.add(fc.getSiriusScore());
