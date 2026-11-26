@@ -230,8 +230,6 @@ allprojects {
         it.exclude group: 'io.netty', module: 'netty-codec-native-quic'
         // log4j 1.x API brought by CDK's CML support; log4j-over-slf4j provides the same classes
         it.exclude group: 'org.apache.logging.log4j', module: 'log4j-1.2-api'
-        // jmztabm-api references only two of its annotations, which the JVM skips when they are absent
-        it.exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-xml'
         // the chart package of ssj, which SIRIUS does not use
         it.exclude group: 'jfree', module: 'jfreechart'
         it.exclude group: 'jfree', module: 'jcommon'
