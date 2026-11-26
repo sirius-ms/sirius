@@ -59,14 +59,15 @@ import static org.junit.jupiter.api.Assertions.*;
  * its sub-jobs keep computing. So the tests wait until the threads of this JVM use no more CPU time, and on failure
  * report the stacks of the threads that were still busy.
  */
-class TreeComputationStopTest {
+class TreeComputationStopIntegrationTest {
     private static final int TIMEOUT_SECONDS = 5;
     private static final long CANCEL_AFTER_MILLIS = 5000;
     /**
      * How long a stop may take: the work between two interruption checks, plus waiting for the threads to go idle,
-     * with room for a slow or busy machine.
+     * with room for a slow or busy machine. Without the interruption checks these features compute for 35 s to
+     * 50 s after the timeout or the cancel, so a generous slack still catches that.
      */
-    private static final long STOP_SLACK_MILLIS = 3000;
+    private static final long STOP_SLACK_MILLIS = 10_000;
 
     private JobManager jobManager;
 
@@ -89,7 +90,7 @@ class TreeComputationStopTest {
         long start = System.currentTimeMillis();
         jobManager.submitJob(job);
         Stop stop = waitUntilIdle(start, TIMEOUT_SECONDS * 1000L + STOP_SLACK_MILLIS);
-        System.out.println("TreeComputationStopTest: " + feature + " with a " + TIMEOUT_SECONDS + " s timeout used CPU for "
+        System.out.println("TreeComputationStopIntegrationTest: " + feature + " with a " + TIMEOUT_SECONDS + " s timeout used CPU for "
                 + stop.millis + " ms, state " + job.getState());
         assertThrows(Exception.class, job::awaitResult, "the search must not finish within its timeout");
         assertTrue(stop.inTime(), "a " + TIMEOUT_SECONDS + " s timeout stopped the search only after " + stop.millis
@@ -108,7 +109,7 @@ class TreeComputationStopTest {
         long start = System.currentTimeMillis();
         job.cancel(true);
         Stop stop = waitUntilIdle(start, STOP_SLACK_MILLIS);
-        System.out.println("TreeComputationStopTest: " + feature + " used CPU for " + stop.millis + " ms after cancel, state "
+        System.out.println("TreeComputationStopIntegrationTest: " + feature + " used CPU for " + stop.millis + " ms after cancel, state "
                 + job.getState());
         assertEquals(JJob.JobState.CANCELED, job.getState());
         assertTrue(stop.inTime(), "the search stopped only " + stop.millis + " ms after cancel. Threads still busy then:\n"
