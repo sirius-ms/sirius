@@ -123,12 +123,12 @@ public class PropertyAnnotationProcessor extends AbstractProcessor {
     protected class AnnotationSet {
         private List<Field> elements;
         private HashMap<String, FieldGroup> fieldGroups;
-        private HashMap<String, String> keyToKlassName;
+        private TreeMap<String, String> keyToKlassName; // sorted, so the .class.map is written in a stable order
 
         protected AnnotationSet() {
             this.elements = new ArrayList<>();
             fieldGroups = new HashMap<>();
-            keyToKlassName = new HashMap<>();
+            keyToKlassName = new TreeMap<>();
         }
 
         protected void addFieldInGroup(TypeElement enclosed, Field field) {

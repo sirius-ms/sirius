@@ -1,6 +1,6 @@
-SpectralSearchDB=de.unijena.bioinf.chemdb.annotations.SpectralSearchDB
-NumberOfStructureCandidates=de.unijena.bioinf.fingerid.annotations.NumberOfStructureCandidates
+FormulaResultThreshold=de.unijena.bioinf.fingerid.annotations.FormulaResultThreshold
 FormulaSearchDB=de.unijena.bioinf.chemdb.annotations.FormulaSearchDB
 InjectSpectralLibraryMatchFormulas=de.unijena.bioinf.spectraldb.InjectSpectralLibraryMatchFormulas
+NumberOfStructureCandidates=de.unijena.bioinf.fingerid.annotations.NumberOfStructureCandidates
+SpectralSearchDB=de.unijena.bioinf.chemdb.annotations.SpectralSearchDB
 StructureSearchDB=de.unijena.bioinf.chemdb.annotations.StructureSearchDB
-FormulaResultThreshold=de.unijena.bioinf.fingerid.annotations.FormulaResultThreshold
