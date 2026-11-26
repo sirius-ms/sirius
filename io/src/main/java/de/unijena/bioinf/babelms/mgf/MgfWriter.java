@@ -116,6 +116,11 @@ public class MgfWriter implements DataWriter<Ms2Experiment> {
     }
 
 
+    /** Number and sign, as other tools expect it: {@code 1-} rather than {@code -1-}. */
+    private static String chargeField(int charge) {
+        return Math.abs(charge) + (charge > 0 ? "+" : "-");
+    }
+
     private void writeMs1(BufferedWriter writer, Spectrum<Peak> spec, String featureId, double precursorMass, int charge, String adduct, boolean isMergedSpectrum, List<String> additionalInfos) throws IOException {
         if (spec != null) {
             writer.write("BEGIN IONS");
@@ -130,7 +135,7 @@ public class MgfWriter implements DataWriter<Ms2Experiment> {
                 writer.write("SPECTYPE=CORRELATED MS");
                 writer.newLine();
             }
-            writer.write("CHARGE=" + charge + (charge > 0 ? "+" :"-"));
+            writer.write("CHARGE=" + chargeField(charge));
             writer.newLine();
             if (adduct != null) {
                 writer.write("ION=" + adduct);
@@ -159,7 +164,7 @@ public class MgfWriter implements DataWriter<Ms2Experiment> {
             writer.newLine();
             writer.write("MSLEVEL=2");
             writer.newLine();
-            writer.write("CHARGE=" + charge + (charge > 0 ? "+" :"-"));
+            writer.write("CHARGE=" + chargeField(charge));
             writer.newLine();
             if (adduct != null) {
                 writer.write("ION=" + adduct);
