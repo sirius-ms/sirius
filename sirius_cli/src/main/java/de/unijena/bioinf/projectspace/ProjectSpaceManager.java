@@ -37,11 +37,26 @@ import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
+import static de.unijena.bioinf.ms.persistence.storage.SiriusProjectDocumentDatabase.SIRIUS_PROJECT_SUFFIX;
+
 public interface ProjectSpaceManager extends IterableWithSize<Instance> {
     boolean isTempProject();
     void setTempProject(boolean tmpProject);
 
     Pattern PROJECT_FILENAME_VALIDATOR = Pattern.compile("[a-zA-Z0-9_-]+", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A project id that passes {@link #PROJECT_FILENAME_VALIDATOR}, for a project file of any name: the
+     * {@code .sirius} suffix is dropped and every run of characters an id may not contain becomes one {@code _}.
+     * The id only names the project while it is open, so the file itself keeps its name.
+     */
+    static String projectIdFromFileName(@NotNull String fileName) {
+        String name = fileName.endsWith(SIRIUS_PROJECT_SUFFIX)
+                ? fileName.substring(0, fileName.length() - SIRIUS_PROJECT_SUFFIX.length())
+                : fileName;
+        String id = name.replaceAll("[^a-zA-Z0-9_-]+", "_");
+        return id.isEmpty() ? "project" : id;
+    }
 
     @NotNull Instance importInstanceWithUniqueId(Ms2Experiment inputExperiment);
 
