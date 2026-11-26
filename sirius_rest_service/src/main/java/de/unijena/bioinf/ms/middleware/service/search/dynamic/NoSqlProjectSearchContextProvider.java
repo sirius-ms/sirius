@@ -1,6 +1,7 @@
 package de.unijena.bioinf.ms.middleware.service.search.dynamic;
 
 import de.unijena.bioinf.ChemistryBase.utils.FileUtils;
+import de.unijena.bioinf.ChemistryBase.utils.SiriusTempFiles;
 import de.unijena.bioinf.ms.middleware.service.projects.NoSQLProjectImpl;
 import de.unijena.bioinf.ms.persistence.model.core.tags.ValueType;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +27,7 @@ public class NoSqlProjectSearchContextProvider implements SearchContextProvider<
         } else {
             if (indexingHome == null) {
                 try {
-                    indexingHome = Files.createTempDirectory("sirius-search-indexes");
+                    indexingHome = Files.createTempDirectory(SiriusTempFiles.sessionDir(), "sirius-search-indexes");
                 } catch (IOException e) {
                     log.error("Error when creating temp storage for project indices!", e);
                 }

@@ -1,7 +1,7 @@
 package de.unijena.bioinf.lcms.trace;
 
 import de.unijena.bioinf.ChemistryBase.jobs.SiriusJobs;
-import de.unijena.bioinf.ChemistryBase.ms.Deviation;
+import de.unijena.bioinf.ChemistryBase.utils.SiriusTempFiles;
 import de.unijena.bioinf.lcms.LCMSStorageFactory;
 import de.unijena.bioinf.lcms.ScanPointMapping;
 import de.unijena.bioinf.lcms.align.AlignmentStorage;
@@ -27,13 +27,16 @@ import java.util.*;
 @Slf4j
 public abstract class LCMSStorage implements Closeable {
 
+    /**
+     * @param tmpDir directory of the storage files; null for the temporary directory of this process
+     */
     public static LCMSStorageFactory temporaryStorage(@Nullable File tmpDir, boolean inMemoryForMerged) {
         return new LCMSStorageFactory() {
             final LinkedList<MVTraceStorage> storages = new LinkedList<>();
 
             @Override
             public synchronized LCMSStorage createNewStorage() throws IOException {
-                final File tempFile = File.createTempFile("sirius-tmp_", ".mvstore", tmpDir);
+                final File tempFile = File.createTempFile("sirius-tmp_", ".mvstore", tmpDir != null ? tmpDir : SiriusTempFiles.sessionDir().toFile());
                 tempFile.deleteOnExit();
                 MVTraceStorage store = new MVTraceStorage(tempFile.getAbsolutePath(), true);
                 storages.add(store);
