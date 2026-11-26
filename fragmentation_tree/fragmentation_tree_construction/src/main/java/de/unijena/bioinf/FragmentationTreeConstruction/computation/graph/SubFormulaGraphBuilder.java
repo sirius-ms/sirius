@@ -33,6 +33,7 @@ import de.unijena.bioinf.sirius.PeakAnnotation;
 import de.unijena.bioinf.sirius.ProcessedInput;
 import de.unijena.bioinf.sirius.ProcessedPeak;
 import de.unijena.bioinf.sirius.annotations.DecompositionList;
+import de.unijena.bioinf.jjobs.InterruptionCheck;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -94,6 +95,19 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
 
     @Override
     public FGraph fillGraph(ProcessedInput input, FGraph graph, final Set<Ionization> allowedIonModes, LossValidator validator) {
+        try {
+            return fillGraph(input, graph, allowedIonModes, validator, NO_INTERRUPTION_CHECK);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException("cannot happen: the check never throws", e);
+        }
+    }
+
+    /**
+     * Checks once per decomposition that is a subformula of the root, before it is compared with every vertex
+     * already in the graph, so the work between two checks grows only linearly with the graph.
+     */
+    @Override
+    public FGraph fillGraph(ProcessedInput input, FGraph graph, final Set<Ionization> allowedIonModes, LossValidator validator, InterruptionCheck interruptionCheck) throws InterruptedException {
         //final FragmentAnnotation<ProcessedPeak> peakAno = graph.getFragmentAnnotationOrThrow(ProcessedPeak.class);
         //final ScoredFormulaMap scoring = graph.getAnnotationOrThrow(ScoredFormulaMap.class);
         final FragmentAnnotation<Decomposition> decomposition = graph.getOrCreateFragmentAnnotation(Decomposition.class);
@@ -125,6 +139,7 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
                 final MolecularFormula formula = decomp.getCandidate();
                 final boolean hasEdge = formula.getMass() < pmd.getMass() && pmd.isSubtractable(formula);
                 if (hasEdge) {
+                    interruptionCheck.check();
                     Fragment newFragment = null;
                     for (Fragment f : graph) {
 //                        if (f.isRoot() || peakAno.get(f).getIndex() == pi || !ion.get(f).equals(decomposition.getIon())) continue;
@@ -149,6 +164,8 @@ public class SubFormulaGraphBuilder implements GraphBuilder {
         }
         return graph;
     }
+
+    private static final InterruptionCheck NO_INTERRUPTION_CHECK = () -> {};
 
     private static boolean hasVertexOfOtherPeak(FGraph graph, int peakColor) {
         for (Fragment fragment : graph) {
