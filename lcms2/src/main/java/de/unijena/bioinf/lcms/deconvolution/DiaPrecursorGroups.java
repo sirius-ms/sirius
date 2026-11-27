@@ -17,7 +17,7 @@ import java.util.Locale;
  * identical in everything the channel measured. Naming that set explicitly is worth more than pretending to resolve
  * it: the fragments go to the member that dominates the window, exactly as a DDA acquisition assigns the whole
  * spectrum to the most intense peak of its isolation window, and how much of the window's signal the other members
- * account for is reported as {@link Group#getPollutionRatio() chimeric pollution} rather than silently dropped.
+ * account for is reported as chimeric pollution ({@code Group.getPollutionRatio()}) rather than silently dropped.
  * <p>
  * <b>How the threshold is calibrated.</b> A pair of precursors admits no decoy - what would make one is that the two
  * are not the same elution, and then no window holds both, so their correlation is undefined rather than low. The
@@ -122,7 +122,7 @@ public final class DiaPrecursorGroups {
          * the only question is who is told about them. Where one member dominates, naming it the owner is what a
          * data dependent acquisition does when it picks the most intense peak of an isolation window. Where a member
          * is of comparable abundance there is no evidence for that choice, so it is not made: both are reported with
-         * the same peaks, and {@link #getPollutionRatio()} records that neither can be confirmed.
+         * the same peaks, and {@code getPollutionRatio()} records that neither can be confirmed.
          * <p>
          * The threshold is a share of the dominant member's intensity rather than an absolute intensity, because
          * what makes the choice arbitrary is the ratio between them and nothing else. At one, only the representative

@@ -185,7 +185,7 @@ public class DiaDeconvolution {
             this.ownNullDistribution = ownNullDistribution;
         }
 
-        /** @return the assignment of the fragment at this index of {@link DiaAssignmentGraph#getFragments()} */
+        /** @return the assignment of the fragment at this index of {@code DiaAssignmentGraph.getFragments()} */
         public FragmentAssignment assignmentOf(int fragmentIndex) {
             return resolution.getAssignments()[fragmentIndex];
         }

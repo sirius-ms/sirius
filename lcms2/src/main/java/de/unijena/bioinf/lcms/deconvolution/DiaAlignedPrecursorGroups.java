@@ -35,15 +35,14 @@ public final class DiaAlignedPrecursorGroups {
 
     /**
      * One set of aligned precursors that no sample can separate.
-     *
-     * @param members        indices into the precursor list handed in, the representative among them
-     * @param representative the most intense member, which the fragments are assigned to
-     * @param pollutionRatio share of the group's intensity that is not the representative's
      */
     @Getter
     public static final class Group {
+        /** Indices into the precursor list handed in, the representative among them. */
         private final int[] members;
+        /** The most intense member, which the fragments are assigned to. */
         private final int representative;
+        /** Share of the group's intensity that is not the representative's. */
         private final double pollutionRatio;
 
         Group(int[] members, int representative, double pollutionRatio) {

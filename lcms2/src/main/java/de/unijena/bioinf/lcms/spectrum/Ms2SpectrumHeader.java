@@ -34,7 +34,7 @@ public class Ms2SpectrumHeader extends Ms1SpectrumHeader implements Serializable
         this(-1, scanId, sourceId, polarity,mslevel,centroided,energy,window,parentId,precursorMz,targetedMz,retentionTime);
     }
 
-    /** the same header, marked as data independent, see {@link #isDataIndependent()} */
+    /** the same header, marked as data independent, see {@code isDataIndependent()} */
     public Ms2SpectrumHeader asDataIndependent() {
         return new Ms2SpectrumHeader(uid, scanId, sourceId, polarity, msLevel, centroided, energy, isolationWindow,
                 parentId, precursorMz, targetedMz, retentionTime, true);

@@ -47,8 +47,8 @@ public class DiaAssignmentGraph {
     /**
      * A candidate edge from a precursor feature to a fragment.
      *
-     * @param precursorIndex index into {@link #getPrecursors()}
-     * @param fragmentIndex  index into {@link #getFragments()}
+     * @param precursorIndex index into {@code getPrecursors()}
+     * @param fragmentIndex  index into {@code getFragments()}
      * @param correlation    agreement of the elution profiles over the feature's window, may be undefined
      * @param specificity    fraction of the fragment's signal in the channel that falls inside the window
      */

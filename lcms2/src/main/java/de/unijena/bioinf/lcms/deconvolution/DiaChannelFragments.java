@@ -51,7 +51,7 @@ public final class DiaChannelFragments {
 
     /**
      * @param minScanPoints how many of the channel's scan points a fragment has to be followed across, see
-     *                      {@link de.unijena.bioinf.lcms.traceextractor.AbstractTracePicker#getMinScanPoints}
+     *                      {@code AbstractTracePicker.getMinScanPoints()}
      */
     public static Result pickAll(ProcessedSample sample, DiaChannel channel, float noiseLevel, int minScanPoints) {
         return pickAll(sample, channel, noiseLevel, new NoSegmentation(), minScanPoints);

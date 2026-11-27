@@ -11,7 +11,7 @@ package de.unijena.bioinf.lcms.deconvolution;
  * it, which matters here: the coefficients are handed out as peak intensities.
  * <p>
  * The unconstrained steps go through the normal equations {@code (AᵀA + λI) x = Aᵀb} with hand-rolled Gaussian
- * elimination, as {@link AbsorbingWalk} does. Fine for the sizes involved - a handful of scan points against a
+ * elimination. Fine for the sizes involved - a handful of scan points against a
  * handful of candidates - and the ridge term is not only there for numerical safety:
  * <p>
  * <b>The ridge decides what happens when two candidates have the same shape.</b> Two precursors that co-elute

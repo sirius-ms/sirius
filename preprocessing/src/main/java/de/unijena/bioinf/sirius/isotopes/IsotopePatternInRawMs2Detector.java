@@ -46,7 +46,7 @@ import java.util.Set;
  * Decides, for every peak of every unmerged MS2 scan, whether it is an isotope peak of another peak in the same
  * scan, whether it is certainly not, or whether the two readings are too close to separate.
  *
- * <h3>Why this runs before merging</h3>
+ * <h2>Why this runs before merging</h2>
  * A peak's identity as an isotope rests entirely on its distance to another peak, and merging destroys exactly
  * that distance. Peaks within the merge window are replaced by one intensity-weighted peak, and the two
  * competing readings at a nominal +1 spacing - a 13C isotope at +1.003355 and a fragment carrying one more
@@ -57,7 +57,7 @@ import java.util.Set;
  * cancels in a difference: the measured scatter of a separation is 0.93 ppm at the median, while single masses
  * drift several ppm between scans.
  *
- * <h3>How a peak is judged</h3>
+ * <h2>How a peak is judged</h2>
  * The measured separation is compared against two sets of positions and assigned to whichever is closer:
  * <ul>
  *   <li>the isotope steps that can actually determine an unresolved peak's position ({@link #PLUS_ONE_STEP},
@@ -78,7 +78,7 @@ import java.util.Set;
  * since a library whose own step scatter approaches the narrow window would otherwise have most of its genuine
  * isotope peaks discarded before anything downstream could see them.
  *
- * <h3>Two further constraints</h3>
+ * <h2>Two further constraints</h2>
  * A +2 peak is only considered once a +1 peak has been accepted for the same monoisotopic partner, since a
  * pattern has no gaps - EXCEPT when the +2 separation matches a chlorine, bromine or sulphur step. Those peaks
  * carry 32%, 97% and 4.5% of the monoisotopic intensity respectively, so a halogenated fragment's +2 peak is
@@ -90,7 +90,7 @@ import java.util.Set;
  * violation vetoes - because MS2 isotope intensities are distorted by the ion filter ahead of the collision
  * cell and a weak peak's height is unreliable.
  *
- * <h3>The guard rail</h3>
+ * <h2>The guard rail</h2>
  * Isotope transmission is decided by the isolation window and therefore holds for the whole measurement: if the
  * intense peaks do not carry isotope partners, no single peak should be read as an isotope however well its mass
  * fits. So after every peak has been judged, the share of the most intense peaks carrying an isotope or

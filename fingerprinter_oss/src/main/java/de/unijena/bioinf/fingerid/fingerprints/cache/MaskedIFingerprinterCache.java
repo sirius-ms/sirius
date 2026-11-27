@@ -40,7 +40,7 @@ import java.util.stream.IntStream;
  * SMARTS-based fingerprinters ({@link SubstructureFingerprinter} and its subclasses) are replaced by one
  * {@link ReducedSubstructureFingerprinter} per type, holding only the patterns of masked bits, and that one instance
  * serves all threads at once. Fingerprints computed through this cache are correct only after masking with
- * {@link #getMask()} (or a mask it {@link #covers(MaskedFingerprintVersion) covers}).
+ * {@code getMask()} (or a mask it {@link #covers(MaskedFingerprintVersion) covers}).
  * <p>
  * Sharing is safe because a SMARTS fingerprinter holds nothing but compiled patterns that never change after
  * construction: CDK's {@code DfPattern} copies its search state ({@code DfState}) on every match, the preparation

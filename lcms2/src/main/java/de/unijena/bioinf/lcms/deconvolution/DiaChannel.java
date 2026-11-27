@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * The point of a channel is that its scans form a regular time series of their own. A fragment chromatogram
  * can therefore be picked within a channel exactly the way an MS1 trace is picked within a sample - along
- * consecutive indices of {@link #getAxis()} - without ever having to deal with the scans of the other windows.
+ * consecutive indices of {@code getAxis()} - without ever having to deal with the scans of the other windows.
  * Note that a channel usually fires much less often than the MS1 scans (once per cycle of all windows), so its
  * axis is considerably coarser than the sample's MS1 axis. Everything that reasons about peak width therefore
  * has to go through the retention times of the axis and must not count scan points.
