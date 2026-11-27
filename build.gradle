@@ -401,6 +401,9 @@ tasks.register('refreshDownloadLinks') {
     File webPath = layout.buildDirectory.dir('tmp/webSite/').get().asFile
     group = 'publishing'
     File outfile = new File(webPath, "sirius-download.md")
+    // The links and the heading are built from the version: without it as an input, a version bump left this task
+    // and refreshReadMe UP-TO-DATE, and the readme kept advertising the previous release.
+    inputs.property('version', siriusFrontendVersion.toString())
     outputs.file(outfile)
 
     doLast {
@@ -436,6 +439,7 @@ tasks.register('refreshTrainingLinks') {
     File webPath = layout.buildDirectory.dir('tmp/webSite/').get().asFile
     group = 'publishing'
     File outfile = new File(webPath, "sirius-training.md")
+    inputs.property('version', minorVersion) // the links name the CSI:FingerID API version
     outputs.file(outfile)
 
     doLast {
