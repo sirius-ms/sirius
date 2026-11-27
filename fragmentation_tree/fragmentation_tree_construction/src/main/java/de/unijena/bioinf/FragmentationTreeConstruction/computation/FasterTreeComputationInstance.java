@@ -481,6 +481,17 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
         return result;
     }*/
 
+    /**
+     * The exact tree, or the heuristic tree if the tree builder ended without one, as an ILP solver does when it runs
+     * out of time. Without a tree the whole compound failed (GitHub #322).
+     */
+    private TreeBuilder.Result orHeuristicTree(TreeBuilder.Result exact, FGraph graph) {
+        if (exact != null && exact.tree != null)
+            return exact;
+        logWarn("No exact tree for '" + experiment.getName() + "' (" + (exact == null ? "no result" : exact.error) + "). Falling back to the heuristic tree.");
+        return getHeuristicTreeBuilder().computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pinput, graph);
+    }
+
     protected class ExactJob extends BasicJJob<ExactResult> {
         private final ExactResult template;
         private final TreeBuilder treeBuilder;
@@ -495,7 +506,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
             final ProcessedInput input = template.input == null ? pinput : template.input;
             final FGraph graph = treeBuilder instanceof ExtendedCriticalPathHeuristicTreeBuilder ? analyzer.buildGraphWithoutReduction(pinput, template.decomposition, this::checkForInterruption) : analyzer.buildGraph(pinput, template.decomposition, this::checkForInterruption);
             checkForInterruption();
-            final TreeBuilder.Result tree = treeBuilder.computeTree().withMultithreading(1).withTimeLimit(Math.min(restTimeSec(), secsPerTree))/*.withMinimalScore(template.score - 1e-3).withTemplate(template.tree)*/.solve(pinput, graph);
+            final TreeBuilder.Result tree = orHeuristicTree(treeBuilder.computeTree().withMultithreading(1).withTimeLimit(Math.min(restTimeSec(), secsPerTree))/*.withMinimalScore(template.score - 1e-3).withTemplate(template.tree)*/.solve(pinput, graph), graph);
             checkForInterruption();
             analyzer.makeTreeReleaseReady(input, graph, tree.tree, tree.mapping);
             checkForInterruption();
@@ -518,7 +529,7 @@ public class FasterTreeComputationInstance extends BasicMasterJJob<FasterTreeCom
             // TODO: we recompute the tree. Is that really a good idea?
             // Find a better solution
             checkForInterruption();
-            final TreeBuilder.Result r = analyzer.getTreeBuilder().computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pinput, graph);
+            final TreeBuilder.Result r = orHeuristicTree(analyzer.getTreeBuilder().computeTree().withTimeLimit(Math.min(restTimeSec(), secsPerTree)).solve(pinput, graph), graph);
             checkForInterruption();
             analyzer.makeTreeReleaseReady(pinput, graph, r.tree, r.mapping);
             tick();

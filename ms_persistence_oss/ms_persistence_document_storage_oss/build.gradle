@@ -29,5 +29,6 @@ dependencies {
     implementation libs.springDataMongodb
 
     testImplementation libs.jacksonDatabind
+    testImplementation libs.jimfs
 
 }

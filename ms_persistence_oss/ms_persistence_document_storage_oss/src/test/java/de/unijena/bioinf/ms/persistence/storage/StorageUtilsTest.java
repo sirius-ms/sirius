@@ -20,12 +20,20 @@
 
 package de.unijena.bioinf.ms.persistence.storage;
 
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
 import de.unijena.bioinf.ChemistryBase.ms.Deviation;
 import de.unijena.bioinf.ChemistryBase.ms.utils.SimpleSpectrum;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.FileSystem;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The MS1 intensity fallback for features that were imported without an LC-MS trace: the intensity of the
@@ -77,5 +85,35 @@ public class StorageUtilsTest {
     public void testNonPositiveIntensityIsNoIntensity() {
         SimpleSpectrum zero = new SimpleSpectrum(new double[]{301.2162}, new double[]{0d});
         assertNull(StorageUtils.precursorIntensityOf(zero, 301.2162, DEV));
+    }
+
+    /**
+     * Files uploaded over the API are kept in an in-memory file system; on Windows their source was stored as
+     * {@code /C:/...}, which is no Windows path, and every computation on such a feature failed (GitHub #287).
+     */
+    @Test
+    public void testWindowsSourceWithLeadingSlashResolves() throws IOException {
+        try (FileSystem windows = Jimfs.newFileSystem(Configuration.windows())) {
+            URI uri = StorageUtils.sourceUri("/C:/Users/jonas/AppData/Local/Temp/sirius-lcms-import-input_0NRQNSA5X9A40/laudanosine.mgf", windows);
+            assertNotNull(uri);
+            assertTrue(uri.getPath().endsWith("/laudanosine.mgf"), uri.toString());
+        }
+    }
+
+    @Test
+    public void testNativeWindowsSourceResolves() throws IOException {
+        try (FileSystem windows = Jimfs.newFileSystem(Configuration.windows())) {
+            URI uri = StorageUtils.sourceUri("C:\\Users\\jonas\\data\\laudanosine.mgf", windows);
+            assertNotNull(uri);
+            assertTrue(uri.getPath().endsWith("/laudanosine.mgf"), uri.toString());
+        }
+    }
+
+    @Test
+    public void testSourceThatIsNoPathGivesNoUri() throws IOException {
+        try (FileSystem windows = Jimfs.newFileSystem(Configuration.windows())) {
+            assertNull(StorageUtils.sourceUri("C:\\data\\run<1>.mgf", windows));
+            assertNull(StorageUtils.sourceUri(null, windows));
+        }
     }
 }

@@ -1115,6 +1115,38 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
 
     }
 
+    /**
+     * Names the parts of a loss weight that are not finite, so a NaN weight tells which scorer to look at. A NaN sum
+     * comes from a NaN part, or from parts of +Infinity and -Infinity. Scores the loss again, so it is only meant for
+     * a weight that already turned out NaN.
+     */
+    private String nonFiniteScoreParts(Loss loss, ProcessedInput input, Decomposition decomp, double[] peakScores,
+                                       double[][] peakPairScores, LossScorer[] lossScorers, Object[] precomputeds,
+                                       ProcessedPeak peak, Object[] precomputedForFragmentScorer) {
+        final Fragment u = loss.getSource();
+        final Fragment v = loss.getTarget();
+        final List<String> parts = new ArrayList<>();
+        if (decomp != null) addIfNotFinite(parts, "decomposition", decomp.getScore());
+        addIfNotFinite(parts, "peak", peakScores[v.getColor()]);
+        if (!u.isRoot() && lossShouldBeScoredbyPeakPairScorers(loss))
+            addIfNotFinite(parts, "peak pair", peakPairScores[u.getColor()][v.getColor()]);
+        if (!u.isRoot()) {
+            for (int i = 0; i < lossScorers.length; ++i) {
+                if (!loss.isArtificial() || lossScorers[i].processArtificialEdges())
+                    addIfNotFinite(parts, getScoringMethodName(lossScorers[i]), lossScorers[i].score(loss, input, precomputeds[i]));
+            }
+        }
+        for (int k = 0; k < fragmentScorers.size(); ++k) {
+            final FragmentScorer<Object> scorer = (FragmentScorer<Object>) fragmentScorers.get(k);
+            addIfNotFinite(parts, getScoringMethodName(scorer), scorer.score(v, peak, v.isRoot(), precomputedForFragmentScorer[k]));
+        }
+        return parts.isEmpty() ? "no single score part is NaN or infinite" : String.join(", ", parts);
+    }
+
+    private static void addIfNotFinite(List<String> parts, String name, double score) {
+        if (!Double.isFinite(score)) parts.add(name + " = " + score);
+    }
+
     public static String getScoringMethodName(Object instance) {
         Class<? extends Object> someClass = instance instanceof Class ? (Class<? extends Object>)instance : instance.getClass();
         if (someClass.isAnnotationPresent(Called.class)) {
@@ -1154,20 +1186,16 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
             // take score of molecular formula
             final Decomposition decomp = decompositionFragmentAnnotation.get(v);
             double score = decomp==null ? 0d : decomp.getScore();
-            assert !Double.isNaN(score);
             // add it to score of the peak
             score += peakScores[v.getColor()];//peakScores[peakAno.get(v).getIndex()];
-            assert !Double.isNaN(score);
             // add it to the score of the peak pairs
             if (!u.isRoot() && lossShouldBeScoredbyPeakPairScorers(loss))
                 score +=  peakPairScores[u.getColor()][v.getColor()];//peakPairScores[peakAno.get(u).getIndex()][peakAno.get(v).getIndex()]; // TODO: Umdrehen!
-            assert !Double.isNaN(score);
             // add the score of the loss
             if (!u.isRoot()) {
                 for (int i = 0; i < lossScorers.length; ++i) {
                     if (!isArtificial || lossScorers[i].processArtificialEdges()) {
                         score += lossScorers[i].score(loss, input, precomputeds[i]);
-                        assert !Double.isNaN(score) : lossScorers[i].getClass().getSimpleName();
                     }
                 }
             }
@@ -1177,10 +1205,9 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
                 final FragmentScorer<Object> scorer = (FragmentScorer<Object>)fragmentScorers.get(k);
                 score += scorer.score(v, correspondingPeak, v.isRoot(), precomputedForFragmentScorer[k]);
             }
-            assert !Double.isNaN(score);
             /*
-              Assertions are disabled in production, so this is the last place a broken scorer can be
-              stopped before its result becomes a loss weight. A NaN weight is corrupting: it makes
+              This is the last place a broken scorer can be stopped before its result becomes a loss
+              weight, in production as well as with assertions enabled. A NaN weight is corrupting: it makes
               every critical path score above it NaN and used to disable the memoization of the
               critical path heuristic entirely (see CriticalPathInsertionHeuristic).
 
@@ -1197,8 +1224,9 @@ public class FragmentationPatternAnalysis implements Parameterized, Cloneable {
             if (Double.isNaN(score)) {
                 throw new RuntimeException("Loss " + loss.getFormula() + " (" + u.getFormula()
                         + " -> " + v.getFormula() + ", peak " + correspondingPeak.getMass()
-                        + ") was scored NaN. This is a bug in one of the scorers - refusing to build"
-                        + " a tree from an undefined loss weight.");
+                        + ") was scored NaN (" + nonFiniteScoreParts(loss, input, decomp, peakScores, peakPairScores,
+                        lossScorers, precomputeds, correspondingPeak, precomputedForFragmentScorer)
+                        + "). This is a bug in one of the scorers - refusing to build a tree from an undefined loss weight.");
             }
             loss.setWeight(score);
         }
