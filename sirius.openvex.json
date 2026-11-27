@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/sirius-ms/sirius/blob/main/sirius.openvex.json",
   "author": "Bright Giant GmbH",
-  "timestamp": "2026-11-11T00:00:00Z",
-  "version": 1,
+  "timestamp": "2026-11-27T00:00:00Z",
+  "version": 2,
   "statements": [
     {
       "vulnerability": {
@@ -106,6 +106,19 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
       "impact_statement": "CVE-2017-1000190 is the XXE in the original Simple XML 2.7.1. simple-xml-safe is the Carrot Search fork whose parsers disable external entities. It comes with the MinIO client; SIRIUS does not use it directly."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-133325"
+      },
+      "products": [
+        {
+          "@id": "pkg:maven/org.apache.tomcat.embed/tomcat-embed-core@11.0.29"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "CVE-2026-133325 lets an unauthenticated node join a Tomcat cluster secured with TLS 1.3 and TLS-PSK. The cluster code (Tribes, org.apache.catalina.tribes and org.apache.catalina.ha) is not part of tomcat-embed-core, and SIRIUS runs a single embedded Tomcat without clustering. Remove this statement with the update to Tomcat 11.0.30, which fixes it."
     }
   ]
 }
