@@ -27,6 +27,7 @@ import de.unijena.bioinf.ms.gui.dialogs.QuestionDialog;
 import de.unijena.bioinf.ms.gui.dialogs.ErrorWithDetailsDialog;
 import de.unijena.bioinf.ms.gui.dialogs.WarningDialog;
 import de.unijena.bioinf.ms.gui.io.filefilter.NoSQLProjectFileFilter;
+import de.unijena.bioinf.ms.gui.mainframe.MainFrame;
 import de.unijena.bioinf.ms.properties.PropertyManager;
 import de.unijena.bioinf.projectspace.ProjectSpaceManager;
 import de.unijena.bioinf.jjobs.JobProgressEvent;
@@ -213,6 +214,34 @@ public class ProjectOpenAction extends AbstractGuiAction {
 
 
         }).getResult();
+
+        // The question and the loading dialog belong to this window, so closing them gives the focus back to it and
+        // leaves the new window behind it. Bring the new one to the front once they are gone.
+        if (!close)
+            Jobs.runEDTLater(() -> bringToFront(projectId, 10));
+    }
+
+    /** Brings the window of the project to the front; it may need a moment to show, so a few retries 200 ms apart. */
+    private void bringToFront(@NotNull String projectId, int attemptsLeft) {
+        if (!bringToFront(projectId) && attemptsLeft > 1) {
+            Timer retry = new Timer(200, e -> bringToFront(projectId, attemptsLeft - 1));
+            retry.setRepeats(false);
+            retry.start();
+        }
+    }
+
+    private boolean bringToFront(@NotNull String projectId) {
+        for (Frame frame : Frame.getFrames()) {
+            if (frame instanceof MainFrame mainFrame && frame != gui.getMainFrame() && frame.isShowing()
+                    && projectId.equals(mainFrame.getGui().getProjectManager().getProjectId())) {
+                if ((frame.getExtendedState() & Frame.ICONIFIED) != 0)
+                    frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED);
+                frame.toFront();
+                frame.requestFocus();
+                return true;
+            }
+        }
+        return false;
     }
 
     protected String dontAskKey() {

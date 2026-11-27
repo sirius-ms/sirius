@@ -70,6 +70,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -100,6 +101,11 @@ public class CustomDatabaseImporter {
     protected final IFingerprinterCache ifpCache;
 
     private final BioTransformerSettings bioTransformerSettings;
+
+    // rows of structure tables read and rejected, to tell the user instead of only logging each row
+    private final AtomicInteger structureRowsRead = new AtomicInteger();
+    private final AtomicInteger structureRowsRejected = new AtomicInteger();
+    private final Queue<String> rejectedExamples = new ConcurrentLinkedQueue<>();
 
     // todo make abstract and implement different versions for blob and document storage
     private CustomDatabaseImporter(@NotNull NoSQLCustomDatabase<?, ?> database, CdkFingerprintVersion version, WebAPI<?> api, @Nullable IFingerprinterCache ifpCache, int bufferSize, BioTransformerSettings bioTransformerSettings) {
@@ -318,8 +324,30 @@ public class CustomDatabaseImporter {
         // checkConnectionToUrl for SMILES and InChI formats
         StructureTableReader.read(new BufferedReader(new InputStreamReader(stream)), (structure, id, name) -> {
             checkCancellation();
-            importStructuresFromSmileAndInChis(structure, id, name);
+            structureRowsRead.incrementAndGet();
+            if (importStructuresFromSmileAndInChis(structure, id, name).isEmpty()) {
+                structureRowsRejected.incrementAndGet();
+                if (rejectedExamples.size() < 3)
+                    rejectedExamples.add(String.valueOf(structure));
+            }
         });
+    }
+
+    /**
+     * Says how many rows of the structure tables could not be read. Rejecting every row is an error: the database
+     * would silently stay without the structures it was made for, usually because the table does not have SMILES or
+     * InChI in its first column.
+     */
+    void reportRejectedStructures() throws IOException {
+        final int read = structureRowsRead.get();
+        final int rejected = structureRowsRejected.get();
+        if (rejected == 0)
+            return;
+        final String message = String.format("%d of %d structures could not be read, e.g. %s. A structure table needs SMILES or InChI in its first column, then optionally an id and a name.",
+                rejected, read, rejectedExamples.stream().map(e -> "'" + e + "'").collect(Collectors.joining(", ")));
+        if (rejected == read)
+            throw new IOException("No structure could be imported: " + message);
+        LoggerFactory.getLogger(getClass()).warn(message);
     }
 
     public void importStructuresFromResources(List<InputResource<?>> structureFiles) throws IOException {
@@ -896,6 +924,7 @@ public class CustomDatabaseImporter {
             if (spectrumFiles != null && !spectrumFiles.isEmpty())
                 importer.importSpectraFromResources(spectrumFiles);
 
+            importer.reportRejectedStructures();
         } finally {
             // update tags & statistics
             importer.flushAllAndUpdateStatistics();

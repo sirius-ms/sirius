@@ -51,7 +51,6 @@ import de.unijena.bioinf.spectraldb.SpectralSearchResult;
 import de.unijena.bioinf.spectraldb.SpectrumType;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.jetbrains.annotations.NotNull;
-import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -99,6 +98,7 @@ public class ZodiacSubToolJob extends DataSetJob {
         final Map<Ms2Experiment, Instance> ms2ExperimentToInstance = new LinkedHashMap<>(instances.size());
         //this is to identify which formula results belongs to the score
         int polarity = 0;
+        int otherPolarity = 0;
         final Map<FTree, FCandidate<?>> treeToId = new HashMap<>();
         {
             for (Instance instance : instances) {
@@ -112,7 +112,7 @@ public class ZodiacSubToolJob extends DataSetJob {
                     } else {
                         if (polarity != charge) {
                             //todo this should be supported at some point.
-                            LoggerFactory.getLogger(ZodiacSubToolJob.class).error("Different ion mode polarities in the same project space are not allowed.");
+                            otherPolarity++;
                             continue;
                         }
                     }
@@ -122,6 +122,9 @@ public class ZodiacSubToolJob extends DataSetJob {
                 }
             }
         }
+        if (otherPolarity > 0)
+            logWarn(String.format("ZODIAC needs features of one ion mode. It runs on the %d %s features and skips the %d %s features. Run ZODIAC on each ion mode separately to score all of them.",
+                    ms2ExperimentToInstance.size(), polarity > 0 ? "positive" : "negative", otherPolarity, polarity > 0 ? "negative" : "positive"));
 
         Ms2Experiment settings = instances.getFirst().getExperiment();
 
