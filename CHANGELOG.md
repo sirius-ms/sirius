@@ -173,7 +173,7 @@
   a log file of its own. A location set in `logging.properties` still takes precedence
   (GUI, CLI and API)
 
-- security: libraries with known vulnerabilities were updated: Spring Boot 4.0.9 with Tomcat 11.0.27,
+- security: libraries with known vulnerabilities were updated: Spring Boot 4.0.9 with Tomcat 11.0.29,
   Spring Framework 7.0.10, Netty 4.2.19, Swagger UI 5.34.1, commons-beanutils 1.11.0, Apache POI
   5.5.1, zip4j 2.11.6, Bouncy Castle 1.86, Guava 33.7.2, snappy-java 1.1.10.12 and MariaDB
   Connector/J 3.5.11

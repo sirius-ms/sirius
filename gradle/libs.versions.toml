@@ -4,6 +4,9 @@ springDoc = "3.0.3"
 # springDoc 3.0.3 bundles swagger-ui 5.32.2, whose DOMPurify (3.3.2) has known CVEs; 5.34.1 carries DOMPurify 3.4.17.
 # Drop this pin once a springDoc release for our Spring Boot line bundles a newer swagger-ui by itself.
 swaggerUi = "5.34.1"
+# Spring Boot 4.0.10 and 4.1.3 still manage Tomcat 11.0.27, which has known CVEs (fixed in 11.0.29).
+# Drop this pin once the Spring Boot BOM manages 11.0.29 or newer.
+tomcat = "11.0.29"
 jjobs = "0.14.2"
 cdk = "2.12"
 jetbrainsAnnotations = "26.1.0"
@@ -186,6 +189,9 @@ commonsIo = { group = "commons-io", name = "commons-io", version.ref = "commonsI
 springdocOpenapiUi = { group = "org.springdoc", name = "springdoc-openapi-starter-webmvc-ui", version.ref = "springDoc" }
 springdocOpenapiApi = { group = "org.springdoc", name = "springdoc-openapi-starter-webmvc-api", version.ref = "springDoc" }
 swaggerUiWebjar = { group = "org.webjars", name = "swagger-ui", version.ref = "swaggerUi" }
+tomcatEmbedCore = { group = "org.apache.tomcat.embed", name = "tomcat-embed-core", version.ref = "tomcat" }
+tomcatEmbedEl = { group = "org.apache.tomcat.embed", name = "tomcat-embed-el", version.ref = "tomcat" }
+tomcatEmbedWebsocket = { group = "org.apache.tomcat.embed", name = "tomcat-embed-websocket", version.ref = "tomcat" }
 concurrentLocks = { group = "com.googlecode.concurrent-locks", name = "concurrent-locks", version.ref = "concurrentLocks" }
 trove4j = { group = "net.sf.trove4j", name = "core", version.ref = "trove4j" }
 minio = { group = "io.minio", name = "minio", version.ref = "minio" }

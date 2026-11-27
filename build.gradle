@@ -187,6 +187,10 @@ allprojects {
             // minio declares an old bcprov-jdk18on; its client code does not use it, but other libraries do if present
             implementation(libs.bcprov) { because 'the version minio brings has known vulnerabilities' }
             implementation(libs.snappyJava) { because 'the version minio brings has known vulnerabilities' }
+            // Tomcat comes with the Spring Boot web starter; the version its BOM manages has known vulnerabilities
+            implementation(libs.tomcatEmbedCore) { because 'the version the Spring Boot BOM manages has known vulnerabilities' }
+            implementation(libs.tomcatEmbedEl) { because 'the version the Spring Boot BOM manages has known vulnerabilities' }
+            implementation(libs.tomcatEmbedWebsocket) { because 'the version the Spring Boot BOM manages has known vulnerabilities' }
         }
 
         // Only build-time tooling belongs here. Every project gets what is declared in this block, including the
