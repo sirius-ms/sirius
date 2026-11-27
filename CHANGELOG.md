@@ -2,6 +2,25 @@
 
 ## SIRIUS 6
 ### 6.6.0 (unreleased)
+**Please note when upgrading**
+- **Compact your projects once.** Projects written by earlier versions take up to three times more
+  disk space than they need, and so do custom structure and spectral databases. SIRIUS says in the log
+  when a project would benefit; compacting it repairs it. See the fix below for details (GUI, CLI and
+  API)
+- **The SIRIUS service accepts connections from the same computer only.** It used to listen on all
+  network interfaces, which made its unencrypted HTTP API reachable from the whole network. To reach
+  it from another computer or from outside a container, start it with `--address 0.0.0.0` or set the
+  `SERVER_ADDRESS` environment variable (API)
+- **The Java SDK no longer brings libraries it does not use**: fastutil, commons-lang3,
+  commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
+  Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
+  comes only with `sirius-sdk.jjobs`. Projects that use one of these without declaring it have to
+  declare it now (SDK)
+- **Some results can differ from 6.5**: isotope peaks in MS/MS spectra are now removed before the
+  fragmentation tree is computed, fragmentation trees score common fragments again, and the ion
+  source field of MGF files is no longer read as an adduct. See the changes and fixes below (GUI, CLI
+  and API)
+
 - feature: filter and sort features by MS1 intensity:
   - a minimum peak height or peak area in the filter dialog, either in raw instrument counts or in
     percent of the strongest feature of the same run, and two sort orders for the feature list (GUI)
@@ -16,69 +35,153 @@
   - projects created with an earlier version are updated on first open: peak-list and API-imported
     features get the precursor peak height from their MS1, and the search index is rebuilt once
     (GUI, CLI and API)
-- fix: projects took up to three times more disk space than they need, and grew further with every
-  recompute. Every project written by an earlier SIRIUS version is affected, as is every custom
-  structure and spectral database: the storage engine's default put a single record on each storage
-  page. New and recomputed data takes much less space again, and parts of large projects open faster.
-  **Compacting an affected project now repairs it**: on a measured project that took it from 1011 to
-  298 MiB, where a plain compaction had reclaimed nothing. So compact your projects once after
-  upgrading - SIRIUS says so in the log when it opens one that would benefit. A repair reads and
-  writes the whole project, so it takes considerably longer than an ordinary compaction and needs
-  free disk space for a second copy while it runs. Going back to an older SIRIUS afterwards and
-  continuing to work in a repaired project undoes part of the repair, since older versions store the
-  data the old way again - SIRIUS notices that on the next open and says so, so compact it once more
+- feature: spectral libraries in MZmine's JSON format can be imported, and collision energy ranges
+  are kept (GUI, CLI and API)
+- feature: an empty custom structure database can be created, to fill it later (GUI)
+- feature: custom structure databases can be imported from tables exported by other tools: the header
+  row also accepts common column names such as `canonical_smiles` and `pref_name` (ChEMBL) or
+  `PREFERRED_NAME` and `DTXSID` (CompTox). Tables must be tab-separated, even when named `.csv`
   (GUI, CLI and API)
+- feature: a bare number in the search bar also matches the precursor m/z (GUI and API)
+- feature: SIRIUS ships a software bill of materials (`sbom.cdx.json`, CycloneDX) that lists its
+  libraries, the bundled Java runtime and the helper programs; every release also publishes it
+- feature (beta): LC-MS runs acquired data-independently (DIA, all-ion fragmentation) and runs that
+  contain only MS/MS spectra can be preprocessed; fragments are assigned to the co-eluting precursors
+  they belong to (GUI, CLI and API)
+
+- improvement: on Linux, temporary files - temporary projects, LC-MS preprocessing data and copies of
+  imported files - are kept on disk in `~/.cache/sirius/tmp` (or `$TMPDIR/sirius`, if set) instead of
+  `/tmp`, which many current distributions keep in memory, so large imports could use up the
+  computer's RAM. The location can be changed with the property `io.sirius-ms.temp.location`, and
+  temporary files that a crashed or killed SIRIUS left behind are removed at the next start, on all
+  operating systems (GUI, CLI and API)
+- improvement: SIRIUS warns when a database selected for a search is unknown, instead of silently
+  searching without it (GUI, CLI and API)
+- improvement: MSNovelist needs much less memory and CPU time, most of all on computers with many
+  cores: on 16 threads, its peak memory went from about 2.3 GB to about 230 MB, with identical
+  results. Analogue spectral library search holds only the reference spectra of the polarity it
+  searches in memory (GUI, CLI and API)
+- improvement: faster computations, faster conversion of projects created by an earlier version, and
+  a faster search index build (GUI, CLI and API)
+- improvement: opening a project created by an earlier version repairs its compound links: features
+  from LC-MS alignment were not linked to the compound created for them, which left compounds without
+  features in the project. The log reports how many were relinked and removed. Deleting a feature now
+  also deletes its compound if nothing else belongs to it (GUI, CLI and API)
 - improvement: the project info endpoint reports whether compacting a project is recommended, as part
   of its size information (API)
-- fix: BioTransformer produced no transformation products at all for structures with
-  stereochemistry, which is most drug-like and natural product input. The bundled BioTransformer
-  library carried its own copy of CDK that was incompatible with the one SIRIUS uses, so every
-  chiral structure failed and was skipped during custom database import, reporting only a warning in
-  the log. BioTransformer now uses the same CDK as the rest of SIRIUS (GUI, CLI and API)
-- change: the MySQL database driver used by BioTransformer's HMDB lookup was replaced with the
-  MariaDB client, which speaks the same protocol and is not licensed under the GPL. This removes the
-  only GPL licensed library from the SIRIUS classpath
-- change: the BioTransformer option to additionally look up known biotransformations in the online
-  HMDB database is now disabled by default on all interfaces. It was enabled by default over the API
-  and in the SDK, which sent the InChIKey of every input structure and of every predicted
-  intermediate metabolite to a third-party server without the user asking for it. The option is
-  still available, now describes what enabling it transmits, and can be switched on in the GUI
+- improvement: the structure summary (`structure_identifications`) has a `TanimotoSimilarity` column:
+  the similarity between the predicted fingerprint and the fingerprint of the candidate, as the GUI
+  shows it (GUI and CLI)
+- improvement: when a scorer returns an undefined score and a compound's fragmentation tree cannot be
+  computed, the error names the scorer (GUI, CLI and API)
+- improvement: numbers in the GUI are always shown with a decimal point, as in the files SIRIUS
+  writes; on a German system, for example, masses were shown with a decimal comma (GUI)
+- improvement: a project without features shows the landing page, a saved preset is confirmed with a
+  short notice, and GUI labels use American English throughout (GUI)
+- improvement: the Windows installer no longer asks whether to install into an existing folder when it
+  updates an older SIRIUS, shows from the start that it is finishing the installation, and replaces
+  an installed build of the same version with a newer one; Programs and Features shows the build
+  number as the fourth part of the version
+- improvement: on Windows, `sirius.exe` and `sirius-gui.exe` are now signed, not only the installer
+- improvement: the Windows version bundles a Java runtime without the JDK's development tools
+  (compiler, debugger, jshell, jwebserver, jlink), which makes it about 210 MB smaller
+- improvement: the bundled Java runtime is 25.0.5.1 on all platforms (GUI, CLI and API)
+
+- change: the BioTransformer option that also looks up known biotransformations in the online HMDB
+  database is now off by default everywhere. Before, it was on by default over the API and in the SDK,
+  but off in the CLI. The option sends data to a third-party server, and its description
+  now says what enabling it transmits (GUI, CLI and API)
+- change: isotope peaks in MS/MS spectra are detected and removed before the fragmentation tree is
+  computed, so the tree no longer explains them as fragments. Only peaks that match an isotope step so
+  closely that no fragment formula competes are removed; the allowed +2 isotope intensity depends on
+  the heavy elements (sulphur, chlorine, bromine) a compound may contain. This is the new default
+  (`IsotopeMs2Settings = FILTER`, before `IGNORE`) (GUI, CLI and API)
+- change: projects record their schema version, and SIRIUS refuses to open a project written by a
+  version with a newer major schema, instead of failing on data it cannot read (GUI, CLI and API)
+- change: custom structure databases are exported in the layout the import reads (SMILES, id and name
+  first), so an exported database can be imported again (GUI, CLI and API)
+
+- fixed: projects took up to three times more disk space than they need, and grew further with every
+  recompute. This affects every project written by an earlier SIRIUS version, and every custom
+  structure and spectral database. New and recomputed data takes much less space again, and parts of
+  large projects open faster. **Compacting an affected project repairs it**: one measured project went
+  from 1011 to 298 MiB, where a plain compaction had reclaimed nothing. The repair reads and writes the
+  whole project, so it takes considerably longer than an ordinary compaction and needs free disk space
+  for a second copy while it runs. Working in a repaired project with an older SIRIUS undoes part of
+  the repair; SIRIUS notices that on the next open and says so (GUI, CLI and API)
+- fixed: BioTransformer produced no transformation products for structures with stereochemistry:
+  they failed and were skipped during custom database import, with only a warning in the log (GUI,
+  CLI and API)
+- fixed: common fragments contributed nothing to the fragmentation tree score (GUI, CLI and API)
+- fixed: the `ION_SOURCE` field of MGF files was read as an adduct, and fields such as
+  `IONIZATION=ESI+` could drop the compound. MGF files without `FEATURE_ID` use `SCANS` as feature ID
   (GUI, CLI and API)
-- change: the SIRIUS service now accepts connections from the same computer only. It used to listen
-  on all network interfaces, which made its unencrypted HTTP API reachable from the whole network.
-  To reach it from another computer or from outside a container, start it with
-  `--address 0.0.0.0` or set the `SERVER_ADDRESS` environment variable (API)
-- upgrade: Spring Boot 4.0.9 with Tomcat 11.0.27, Spring Framework 7.0.10 and Netty 4.2.19, and
-  Swagger UI 5.34.1, which fix known vulnerabilities of the versions shipped before (API)
-- upgrade: the bundled Java runtime is 25.0.5.1 on all platforms (GUI, CLI and API)
-- fix: on Windows, `sirius.exe` and `sirius-gui.exe` are signed now, not only the installer
-- change: libraries that SIRIUS does not use are no longer shipped: Apache Batik and FOP, the
-  PostgreSQL and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils, JUnit, Netty's HTTP/3 and
-  QUIC support with its native library, JFreeChart 1.0.12, Jackson's XML support, FreeHEP's PDF and
-  PostScript output, Jasypt and log4j's 1.2 bridge
-- change: SIRIUS no longer ships S3 storage support (MinIO, with Bouncy Castle and snappy-java), which only
-  custom databases on S3 could reach, and those are stored with Nitrite now
-- change: the Java SDK no longer depends on libraries it does not use: fastutil, commons-lang3,
-  commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
-  Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
-  comes only with `sirius-sdk.jjobs`. Projects that use one of these without declaring it have to
-  declare it now (SDK)
-- upgrade: commons-beanutils 1.11.0, Apache POI 5.5.1, zip4j 2.11.6, Bouncy Castle 1.86, Guava 33.7.2,
-  snappy-java 1.1.10.12 and MariaDB Connector/J 3.5.11, which fix known vulnerabilities of the versions
-  shipped before
-- change: the Windows version bundles a Java runtime without the JDK's development tools (compiler,
-  debugger, jshell, jwebserver, jlink), which makes it about 210 MB smaller
-- fix: messages from libraries that log through log4j 2, such as Apache POI and Hibernate Validator,
+- fixed: one broken record in an MSP or MassBank file ended the import of the whole file; it is now
+  skipped with a warning naming the record. MassBank records without a precursor m/z took the
+  neutral exact mass as precursor m/z; it is now computed from the exact mass and the adduct, and
+  only if the adduct is known (GUI, CLI and API)
+- fixed: a custom database that was exported could not be imported again: names were read as
+  structures (GUI, CLI and API)
+- fixed: element detection could bring back an element it had ruled out, when the fallback elements
+  overlapped with the detected ones, and failed for compounds without MS1 data when the fallback was
+  empty (GUI, CLI and API)
+- fixed: fragmentation tree computation failed with an `ArrayIndexOutOfBoundsException` for very
+  large fragmentation graphs (GUI, CLI and API)
+- fixed: a molecular formula computation that timed out or was cancelled went on computing until its
+  current step was done, for large precursors several minutes over its time limit, keeping the CPU
+  busy. It now stops at its time limit and right after a cancel (GUI, CLI and API)
+- fixed: on Linux systems with a glibc older than 2.29, such as RHEL or Rocky Linux 8, the bundled CLP
+  solver could not be loaded, so no fragmentation tree could be computed ("Your system does not ship
+  with any instantiatable ILP solver"). It now needs glibc 2.27 or newer (GUI, CLI and API)
+- fixed: when the exact tree solver ended without a tree, for example on a timeout, a
+  `NullPointerException` failed the whole compound; SIRIUS now falls back to the heuristic tree
+  (GUI, CLI and API)
+- fixed: importing more than 50 files at once over the API failed with "413 Maximum upload size
+  exceeded" (API)
+- fixed: on Windows, every computation on features imported from files uploaded over the API failed
+  with an `InvalidPathException`, and so did writing summaries for them (API)
+- fixed: writing summaries failed for features without an external ID whose source file name has no
+  extension (GUI, CLI and API)
+- fixed: the MGF export wrote negative charges as `CHARGE=-1-`, which GNPS and other tools do not
+  read; it now writes `CHARGE=1-` (GUI and CLI)
+- fixed: cancelling a custom database import and starting a new one failed with an error (GUI)
+- fixed: with several projects open, creating a new project could overwrite the fingerprint
+  information of the projects that were already open (GUI and API)
+- fixed: project files whose name contains anything but letters, digits, `_` and `-`, for example a
+  second dot or the spaces and brackets of `name (Copy).sirius`, could not be opened and failed with
+  "400 Bad Request" (GUI)
+- fixed: the GUI could freeze on Linux when the feature selection changed by keyboard while the LC-MS
+  or library matches tab was open (GUI)
+- fixed: on Windows, the GUI started with "Run as administrator" failed to show its web views (GUI)
+- fixed: dragging files into SIRIUS on Windows blocked Windows Explorer until the import had finished
+  (GUI)
+- fixed: when the internet connection check failed, the connection dialog showed an empty panel
+  instead of the error, and did not offer to accept the terms (GUI)
+- fixed: after the application had been idle, the login could be lost and every request failed;
+  SIRIUS now refreshes the login once and logs out cleanly if that is rejected (GUI, CLI and API)
+- fixed: a failed `login` with wrong credentials reported a token storage error instead (CLI)
+- fixed: the KMD plot did not load, the "show more" link of reference spectra in the structure list
+  reacted only to part of its label, and the shared peaks slider showed fractions (GUI)
+- fixed: a malformed `searchQuery` was answered with 500 instead of 400, a page past the end reported
+  a wrong total, and optional fields of reference spectra were always included (API)
+- fixed: messages from libraries that log through log4j 2, such as Apache POI and Hibernate Validator,
   were dropped unless they were errors. All logging - SIRIUS, Spring, Tomcat and every library - now
-  follows the levels set in `logging.properties` in the SIRIUS workspace. log4j-core is no longer
-  shipped (GUI, CLI and API)
-- fix: SIRIUS writes its log file into the workspace it runs with. The location used to be fixed in
+  follows the levels set in `logging.properties` in the SIRIUS workspace (GUI, CLI and API)
+- fixed: SIRIUS writes its log file into the workspace it runs with. The location used to be fixed in
   the default `logging.properties` and was not always updated for a new version - SIRIUS 6.4, for
   example, wrote its log into `~/.sirius-6.3` - and a workspace set with `SIRIUS_WORKSPACE` never got
   a log file of its own. A location set in `logging.properties` still takes precedence
   (GUI, CLI and API)
-- feature: SIRIUS ships a software bill of materials (`sbom.cdx.json`, CycloneDX) that lists its
-  libraries, the bundled Java runtime and the helper programs; every release also publishes it
+
+- security: libraries with known vulnerabilities were updated: Spring Boot 4.0.9 with Tomcat 11.0.27,
+  Spring Framework 7.0.10, Netty 4.2.19, Swagger UI 5.34.1, commons-beanutils 1.11.0, Apache POI
+  5.5.1, zip4j 2.11.6, Bouncy Castle 1.86, Guava 33.7.2, snappy-java 1.1.10.12 and MariaDB
+  Connector/J 3.5.11
+- security: libraries SIRIUS does not use are no longer shipped: Apache Batik and FOP, the PostgreSQL
+  and MongoDB drivers, Spring Data JPA and MongoDB, plexus-utils, JUnit, Netty's HTTP/3 and QUIC
+  support with its native library, JFreeChart 1.0.12, FreeHEP's PDF and PostScript output, Jasypt,
+  log4j-core and log4j's 1.2 bridge. S3 storage support (MinIO, with Bouncy Castle and snappy-java)
+  is gone too; only custom databases on S3 used it, and those are stored with Nitrite now
 
 ### 6.5.4 (2026-08-25)
 - feature: **searchable projects**. Projects now carry a full text search index over their features,
