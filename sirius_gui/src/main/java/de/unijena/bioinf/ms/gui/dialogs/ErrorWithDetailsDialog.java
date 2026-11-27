@@ -103,7 +103,12 @@ public class ErrorWithDetailsDialog extends JDialog implements ActionListener, K
         Icon icon = UIManager.getIcon("OptionPane.errorIcon");
         northPanel.add(new JLabel(icon));
         northPanel.add(new JLabel(GuiUtils.formatToolTip(message)));
-        this.add(northPanel,BorderLayout.NORTH);
+        // A long message would push the buttons off the screen: it scrolls instead.
+        final JScrollPane messagePane = new JScrollPane(northPanel, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        messagePane.setBorder(BorderFactory.createEmptyBorder());
+        final Dimension messageSize = northPanel.getPreferredSize();
+        messagePane.setPreferredSize(new Dimension(messageSize.width, Math.min(messageSize.height, usableScreen().height / 3)));
+        this.add(messagePane, BorderLayout.NORTH);
 
         final JPanel stackedPanel = new JPanel();
         stackedPanel.setLayout(new BoxLayout(stackedPanel, BoxLayout.Y_AXIS));
@@ -129,7 +134,7 @@ public class ErrorWithDetailsDialog extends JDialog implements ActionListener, K
         south.add(showStacktrace);
 
         this.add(south,BorderLayout.SOUTH);
-        this.pack();
+        packWithinScreen();
         setLocationRelativeTo(getParent());
         this.setVisible(true);
         addKeyListener(this);
@@ -142,12 +147,32 @@ public class ErrorWithDetailsDialog extends JDialog implements ActionListener, K
             showStacktrace.setVisible(false);
             sc.setVisible(true);
             copy.setVisible(true);
-            this.pack();
+            packWithinScreen();
+            setLocationRelativeTo(getParent());
         } else if (e.getSource() == copy) {
             copyPlainText(fullmsg);
         } else {
             this.dispose();
         }
+    }
+
+    /** Packs the dialog, but no larger than the screen area outside the taskbar, so its buttons stay reachable. */
+    private void packWithinScreen() {
+        pack();
+        final Rectangle usable = usableScreen();
+        if (getWidth() > usable.width || getHeight() > usable.height)
+            setSize(Math.min(getWidth(), usable.width), Math.min(getHeight(), usable.height));
+    }
+
+    /** The bounds of the owner's screen without taskbars and docks. */
+    private Rectangle usableScreen() {
+        GraphicsConfiguration gc = getOwner() != null ? getOwner().getGraphicsConfiguration() : getGraphicsConfiguration();
+        if (gc == null)
+            gc = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+        final Rectangle bounds = gc.getBounds();
+        final Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+                bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
     }
 
     private void copyPlainText(String text) {
