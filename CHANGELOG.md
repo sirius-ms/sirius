@@ -1,7 +1,19 @@
 # Changelog
 
 ## SIRIUS 6
-### 6.6.0 (unreleased)
+#### 6.6.1 (2026-11-27)
+- improvement: a custom database import says how many structures could not be read, with examples. If
+  none could be read, for example because the table does not have SMILES or InChI in its first column,
+  the import fails with that reason and asks whether to keep the database, instead of leaving an empty
+  database without a message (GUI, CLI and API)
+- improvement: ZODIAC on a project with features of both ion modes warns once how many features it
+  skipped, instead of logging an error for every feature (GUI, CLI and API)
+- improvement: when "Create database" is disabled, its tooltip says what is missing (GUI)
+- fixed: an error dialog with a long message could be taller than the screen, with its buttons behind
+  the taskbar (GUI)
+- fixed: a project opened in a new window appeared behind the current window (GUI)
+
+### 6.6.0 (2026-11-27)
 **Please note when upgrading**
 - **Compact your projects once.** Projects written by earlier versions take up to three times more
   disk space than they need, and so do custom structure and spectral databases. SIRIUS says in the log
