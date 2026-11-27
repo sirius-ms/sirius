@@ -338,15 +338,15 @@ public class CustomDatabaseImporter {
      * would silently stay without the structures it was made for, usually because the table does not have SMILES or
      * InChI in its first column.
      */
-    void reportRejectedStructures() throws IOException {
+    void reportRejectedStructures() {
         final int read = structureRowsRead.get();
         final int rejected = structureRowsRejected.get();
         if (rejected == 0)
             return;
         final String message = String.format("%d of %d structures could not be read, e.g. %s. A structure table needs SMILES or InChI in its first column, then optionally an id and a name.",
                 rejected, read, rejectedExamples.stream().map(e -> "'" + e + "'").collect(Collectors.joining(", ")));
-        if (rejected == read)
-            throw new IOException("No structure could be imported: " + message);
+        if (rejected == read) // unchecked, so the job wrappers pass the message on to the user instead of a generic one
+            throw new IllegalArgumentException("No structure could be imported: " + message);
         LoggerFactory.getLogger(getClass()).warn(message);
     }
 

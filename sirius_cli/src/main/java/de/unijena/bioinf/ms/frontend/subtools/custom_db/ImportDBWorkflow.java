@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -83,7 +84,15 @@ public class ImportDBWorkflow  extends BasicMasterJJob<Boolean> implements Workf
                 importOptions.bioTransformerOptions != null ? importOptions.bioTransformerOptions.toBioTransformerSetting() : null
         );
         checkForInterruption();
-        submitJob(dbjob).awaitResult();
+        try {
+            submitJob(dbjob).awaitResult();
+        } catch (ExecutionException e) {
+            // An unchecked exception from the import says what is wrong with the input (e.g. no readable structure).
+            // Pass it on as it is: wrapped, the job reports only "failed with an Execution Error" to the user.
+            if (e.getCause() instanceof RuntimeException input && !(input instanceof CancellationException))
+                throw input;
+            throw e;
+        }
         logInfo("...New structures imported to custom database '" + location + "'. Database ID is: " + db.getSettings().getName());
 
         logInfo("Reopening database in read-only mode");
