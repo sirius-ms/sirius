@@ -32,6 +32,7 @@ import java.awt.event.FocusEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -80,7 +81,7 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
 
     public JButton importButton;
 
-    private boolean validDbDisplayName;
+    private boolean validDbDisplayName = true; // optional: empty is valid
     private boolean validDbName;
     private boolean validDbDirectory;
 
@@ -394,7 +395,20 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
     }
 
     private void refreshImportButton() {
-        importButton.setEnabled(validDbDirectory && validDbName && !(existingDb && fileListModel.isEmpty()) && loggedIn);
+        final List<String> missing = new ArrayList<>();
+        if (!loggedIn)
+            missing.add("Log in to SIRIUS.");
+        if (!validDbDisplayName)
+            missing.add("Name: at most 15 characters, not only spaces.");
+        if (!validDbName)
+            missing.add("Filename: letters, digits, '_' and '-' only, ending in " + CUSTOM_DB_SUFFIX + ", not used by another database.");
+        if (!validDbDirectory)
+            missing.add("Location: choose an existing folder.");
+        if (existingDb && fileListModel.isEmpty())
+            missing.add("Add files to import.");
+        importButton.setEnabled(missing.isEmpty());
+        // A disabled button does not say why: the tooltip does.
+        importButton.setToolTipText(missing.isEmpty() ? null : GuiUtils.formatToolTip(missing));
     }
 
     public String getDbSaveDir() {
