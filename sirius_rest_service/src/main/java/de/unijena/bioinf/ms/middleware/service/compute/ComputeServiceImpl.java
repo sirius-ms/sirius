@@ -177,9 +177,21 @@ public class ComputeServiceImpl implements ComputeService {
         if (runJob.isUnSuccessfulFinished()) {
             Exception ex = runJob.getException();
             if (ex != null)
-                p.setErrorMessage(ex.getMessage());
+                p.setErrorMessage(readableMessage(ex));
         }
         return p;
+    }
+
+    /**
+     * The message of the exception that says what went wrong. An exception created from just a cause takes the cause's
+     * {@code toString()} as its message, which puts the class name in front ("java.lang.IllegalArgumentException:
+     * ..."), and the GUI shows that to the user. Such wrappers are skipped; any message of its own is kept.
+     */
+    static String readableMessage(@NotNull Throwable ex) {
+        Throwable t = ex;
+        while (t.getCause() != null && t.getCause() != t && Objects.equals(t.getMessage(), t.getCause().toString()))
+            t = t.getCause();
+        return t.getMessage();
     }
 
     @Override
