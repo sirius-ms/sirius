@@ -591,7 +591,7 @@ public class NoSQLInstance implements Instance {
     @Override
     public void deleteZodiacResult() {
         project().getStorage().write(() -> {
-            project().getStorage().insertAll(project().findByFeatureIdStr(id, FormulaCandidate.class).peek(fc -> fc.setZodiacScore(null)).toList());
+            project().getStorage().upsertAll(project().findByFeatureIdStr(id, FormulaCandidate.class).peek(fc -> fc.setZodiacScore(null)).toList());
             upsertComputedSubtools(cs -> cs.setZodiac(false));
         });
     }
