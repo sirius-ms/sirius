@@ -357,6 +357,14 @@ public class DatabaseDialog extends JFrame {
         // databases might have been modified elsewhere since this window was shown the last time.
         // Done last, so the loading popup has a visible parent window.
         refreshDatabaseList();
+
+        // This is a window of its own, not owned by the main window. When the loading popup closes, Windows gives the
+        // focus back to the window that was active before, the main window, which then covers this one. Bring it to
+        // the front again once the popup is gone.
+        SwingUtilities.invokeLater(() -> {
+            toFront();
+            requestFocus();
+        });
     }
 
     /**
