@@ -1,6 +1,12 @@
 # Changelog
 
 ## SIRIUS 6
+#### 6.6.3 (2026-11-28)
+- fixed: recomputing ZODIAC logged an error for every formula candidate and kept the old ZODIAC
+  scores of features it skipped (GUI, CLI and API)
+- fixed: the Databases window could open behind the main window, so clicking Databases seemed to do
+  nothing (GUI)
+
 #### 6.6.2 (2026-11-28)
 - fixed: when no structure of a table could be imported into a custom database, the GUI showed only
   "ImportDBWorkflow failed with an Execution Error" instead of the reason (GUI)
