@@ -228,7 +228,7 @@ Insert following snippet into your `build.gradle` to add this package as depende
 }
 
 dependencies {
-    implementation "io.sirius-ms:sirius-sdk:3.2+sirius6.6.1"
+    implementation "io.sirius-ms:sirius-sdk:3.2+sirius6.6.2"
 }
 ```
 <!--end gradle-dependency-->
@@ -248,7 +248,7 @@ Insert following snippet into your project's POM to add this package as dependen
 <dependency>
   <groupId>io.sirius-ms</groupId>
   <artifactId>sirius-sdk</artifactId>
-  <version>3.2+sirius6.6.1</version>
+  <version>3.2+sirius6.6.2</version>
   <scope>compile</scope>
 </dependency>
 ```

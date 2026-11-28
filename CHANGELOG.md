@@ -1,6 +1,12 @@
 # Changelog
 
 ## SIRIUS 6
+#### 6.6.2 (2026-11-28)
+- fixed: when no structure of a table could be imported into a custom database, the GUI showed only
+  "ImportDBWorkflow failed with an Execution Error" instead of the reason (GUI)
+- fixed: error messages of failed jobs started with the name of an internal exception class (GUI and
+  API)
+
 #### 6.6.1 (2026-11-27)
 - improvement: a custom database import says how many structures could not be read, with examples. If
   none could be read, for example because the table does not have SMILES or InChI in its first column,
