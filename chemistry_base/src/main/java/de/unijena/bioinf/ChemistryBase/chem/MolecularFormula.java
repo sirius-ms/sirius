@@ -1020,15 +1020,11 @@ public abstract class MolecularFormula implements Cloneable, Iterable<Element>, 
             final short[] buffer = new short[newSelection.numberOfElements()];
             for (int k=0; k < prev.length; ++k) {
                 Element e = sel.get(k);
-                short c;
                 if (e==toRemove) continue;
-                else if (e==toReplace) {
-                    c = (short)(count + prev[k]);
-                } else {
-                    c = prev[k];
-                }
-                buffer[newSelection.indexOf(e)] = c;
+                buffer[newSelection.indexOf(e)] = prev[k];
             }
+            // added after the loop: toReplace need not be part of the old selection, and the loop only visits those
+            buffer[newSelection.indexOf(toReplace)] += count;
             return new ImmutableMolecularFormula(newSelection, buffer);
         }
     }
