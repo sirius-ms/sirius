@@ -109,6 +109,7 @@ class SiriusOptionsTest extends CLITest {
      */
     @Test
     void testDatabaseSearchRunsCompleteWorkflow() throws IOException {
+        ps.close(); // the run opens the project itself
         runWithFreshCLI(formulaCommand(List.of(), "--database", "PUBCHEM"));
     }
 
