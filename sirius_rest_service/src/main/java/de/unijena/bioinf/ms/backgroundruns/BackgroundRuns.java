@@ -433,61 +433,26 @@ public final class BackgroundRuns {
                 checkForInterruption();
 
                 logInfo("Start Background Run...");
-                computation.run();
+                RuntimeException computationFailure = null;
+                try {
+                    computation.run();
+                } catch (RuntimeException e) {
+                    computationFailure = e;
+                }
 
-                logInfo("Assign computed affected ids...");
-                updateProgress(-1, "Postprocessing...");
-                if (instances != null) {
-                    ArrayList<String> affIds = new ArrayList<>();
-                    instances.forEach(i -> affIds.add(i.getId()));
-                    try {
-                        if (!affIds.isEmpty()){
-                            affectedFeatureIds = affIds;
-                            if (reindexInstances) {
-                                logInfo("Updating search-index after Computation...");
-                                // topAnnotationsSummary is drawn from the top formula candidate, the structure
-                                // search result and the compound class prediction - only Sirius/Zodiac (they can
-                                // change which formula ranks top), Fingerblast and Canopus can change any of
-                                // that. Fingerprint, MsNovelist, Passatutto and SpectraSearch only ever change
-                                // computedTools, which the reindex always refreshes.
-                                boolean reindexTopAnnotations = computation instanceof ToolChainWorkflow tcw
-                                        && tcw.getToolchainOptions().stream().anyMatch(o ->
-                                                o instanceof SiriusOptions || o instanceof ZodiacOptions
-                                                        || o instanceof FingerblastOptions || o instanceof CanopusOptions);
-                                submitJob(() -> {
-                                    // the instances already hold the AlignedFeatures they were computed over,
-                                    // sparing NoSQLProjectImpl the database lookup updateSearchIndex(ids) needs
-                                    if (project instanceof NoSQLProjectImpl noSqlProject)
-                                        noSqlProject.updateSearchIndex(instances, reindexTopAnnotations);
-                                    else
-                                        project.updateSearchIndex(affectedFeatureIds);
-                                }, JobType.IO).awaitResult();
-                            }
-                        }
-                    } finally {
-                        logInfo("Unlocking Instances after Computation...");
-                        withWriteLock(() -> affectedFeatureIds.forEach(computingInstances::remove));
-                    }
-                    logInfo("All Instances unlocked!");
-                } else if (computation instanceof ImportPeaksFomResourceWorkflow peakImport) {
-                    logInfo("Collecting imported compounds...");
-                    extractIds(peakImport.getImportedInstances());
-                    if (affectedFeatureIds != null){
-                        logInfo("Updating search-index after Import...");
-                        submitJob(() -> project.addToSearchIndex(affectedFeatureIds, null), JobType.IO).awaitResult();
-                    }
-                    logInfo("Imported compounds collected...");
-                } else if (computation instanceof ImportMsFromResourceWorkflow msImport) {
-                    logInfo("Collecting imported compounds...");
-                    affectedFeatureIds = msImport.getImportedFeatureIds().longStream().mapToObj(String::valueOf).toList();
-                    affectedCompoundIds = msImport.getImportedCompoundIds().longStream().mapToObj(String::valueOf).toList();
-                    if (affectedFeatureIds != null){ // MS data import is once from scratch anyway. so rebuilding index is straightforward and fast
-                        logInfo("Rebuilding search-index after Import...");
-                        submitJob(() -> project.createSearchIndex(true), JobType.IO).awaitResult();
-                    }
-                    logInfo("Imported compounds collected...");
-                } else if (computation instanceof ToolChainWorkflow) {
-                    logWarn("ToolChainWorkflow without instances? Should no happen! Job name: " + getName());
+                // also after a failure: the results computed before it are stored, so the features are re-indexed
+                // and unlocked either way
+                try {
+                    processAffectedFeatures();
+                } catch (Exception e) {
+                    if (computationFailure == null)
+                        throw e;
+                    computationFailure.addSuppressed(e);
+                }
+
+                if (computationFailure != null) {
+                    logWarn("Background Run FAILED!");
+                    throw computationFailure;
                 }
 
                 logInfo("Background Run DONE!");
@@ -497,6 +462,66 @@ public final class BackgroundRuns {
                 logInfo("Flushing Results to disk in background...");
                 project.getProjectSpaceManager().flush();
                 logInfo("Results flushed!");
+            }
+        }
+
+        /**
+         * Collects the features the run affected, re-indexes them and unlocks them.
+         */
+        private void processAffectedFeatures() throws Exception {
+            logInfo("Assign computed affected ids...");
+            updateProgress(-1, "Postprocessing...");
+            if (instances != null) {
+                ArrayList<String> affIds = new ArrayList<>();
+                instances.forEach(i -> affIds.add(i.getId()));
+                try {
+                    if (!affIds.isEmpty()){
+                        affectedFeatureIds = affIds;
+                        if (reindexInstances) {
+                            logInfo("Updating search-index after Computation...");
+                            // topAnnotationsSummary is drawn from the top formula candidate, the structure
+                            // search result and the compound class prediction - only Sirius/Zodiac (they can
+                            // change which formula ranks top), Fingerblast and Canopus can change any of
+                            // that. Fingerprint, MsNovelist, Passatutto and SpectraSearch only ever change
+                            // computedTools, which the reindex always refreshes.
+                            boolean reindexTopAnnotations = computation instanceof ToolChainWorkflow tcw
+                                    && tcw.getToolchainOptions().stream().anyMatch(o ->
+                                            o instanceof SiriusOptions || o instanceof ZodiacOptions
+                                                    || o instanceof FingerblastOptions || o instanceof CanopusOptions);
+                            submitJob(() -> {
+                                // the instances already hold the AlignedFeatures they were computed over,
+                                // sparing NoSQLProjectImpl the database lookup updateSearchIndex(ids) needs
+                                if (project instanceof NoSQLProjectImpl noSqlProject)
+                                    noSqlProject.updateSearchIndex(instances, reindexTopAnnotations);
+                                else
+                                    project.updateSearchIndex(affectedFeatureIds);
+                            }, JobType.IO).awaitResult();
+                        }
+                    }
+                } finally {
+                    logInfo("Unlocking Instances after Computation...");
+                    withWriteLock(() -> affectedFeatureIds.forEach(computingInstances::remove));
+                }
+                logInfo("All Instances unlocked!");
+            } else if (computation instanceof ImportPeaksFomResourceWorkflow peakImport) {
+                logInfo("Collecting imported compounds...");
+                extractIds(peakImport.getImportedInstances());
+                if (affectedFeatureIds != null){
+                    logInfo("Updating search-index after Import...");
+                    submitJob(() -> project.addToSearchIndex(affectedFeatureIds, null), JobType.IO).awaitResult();
+                }
+                logInfo("Imported compounds collected...");
+            } else if (computation instanceof ImportMsFromResourceWorkflow msImport) {
+                logInfo("Collecting imported compounds...");
+                affectedFeatureIds = msImport.getImportedFeatureIds().longStream().mapToObj(String::valueOf).toList();
+                affectedCompoundIds = msImport.getImportedCompoundIds().longStream().mapToObj(String::valueOf).toList();
+                if (affectedFeatureIds != null){ // MS data import is once from scratch anyway. so rebuilding index is straightforward and fast
+                    logInfo("Rebuilding search-index after Import...");
+                    submitJob(() -> project.createSearchIndex(true), JobType.IO).awaitResult();
+                }
+                logInfo("Imported compounds collected...");
+            } else if (computation instanceof ToolChainWorkflow) {
+                logWarn("ToolChainWorkflow without instances? Should no happen! Job name: " + getName());
             }
         }
 

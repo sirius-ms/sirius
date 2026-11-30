@@ -154,10 +154,14 @@ public class ToolChainWorkflow implements Workflow, ProgressSupport {
                 submitter.submitJob(postprocessingJob).awaitResult();
             }
         } catch (ExecutionException | RuntimeException e) {
-            if (e.getCause() instanceof CancellationException || e.getCause() instanceof InterruptedException)
+            if (e.getCause() instanceof CancellationException || e.getCause() instanceof InterruptedException) {
                 LOG.info("Workflow was canceled by: {}", e.getMessage());
-            else
-                LOG.error("Error When Executing ToolChain", e);
+            } else {
+                // thrown on, so that the caller (e.g. a background run) ends as failed instead of successful
+                if (e instanceof RuntimeException re)
+                    throw re;
+                throw new RuntimeException(e);
+            }
         } catch (InterruptedException e) {
             LOG.info("Workflow successfully canceled by interruption check!");
         }
