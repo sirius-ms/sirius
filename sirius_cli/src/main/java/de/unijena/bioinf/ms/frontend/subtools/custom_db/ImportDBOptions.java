@@ -27,6 +27,7 @@ public class ImportDBOptions implements StandaloneTool<Workflow> {
             "Supported formats: " + MsExperimentParser.DESCRIPTION,
             "Structures without spectra can be passed as a tab-separated file (.tsv or .csv, other separators are not supported) with fields [SMILES or InChI, id (optional), name (optional)].",
             "If the first line is a header naming a SMILES or InChI column, the columns are read by name instead, in any order and next to other columns. Common names are recognized, e.g. 'canonical_smiles', 'standard_inchi', 'compound_id', 'compound_name'.",
+            "SMILES are recommended over InChI: a standard InChI does not fully describe a structure, e.g. it leaves the position of mobile hydrogens open.",
             "Directories will be recursively expanded."
     })
     public List<Path> input;
