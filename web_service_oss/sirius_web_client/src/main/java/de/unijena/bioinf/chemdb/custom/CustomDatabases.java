@@ -74,8 +74,13 @@ public class CustomDatabases {
         return Optional.ofNullable(CUSTOM_DATABASES.get(location));
     }
 
+    /**
+     * Looks the database up by name, which is unique among the sources. Its location is no key: the database is
+     * cached under the location as it was passed in, while the source holds the location its storage reports,
+     * which {@link Path} may have rewritten (e.g. forward slashes on Windows).
+     */
     public static CustomDatabase getCustomDatabaseBySource(@NotNull CustomDataSources.CustomSource db) {
-        return getCustomDatabaseByPath(db.location()).orElseThrow();
+        return getCustomDatabaseByName(db.name()).orElseThrow();
     }
 
     @NotNull
@@ -166,7 +171,8 @@ public class CustomDatabases {
     }
 
     public static void remove(CustomDatabase db, boolean delete) {
-        CUSTOM_DATABASES.remove(db.storageLocation());
+        // by value: the database is cached under the location as it was passed in, not under its storageLocation()
+        CUSTOM_DATABASES.values().remove(db);
         CustomDataSources.removeCustomSource(db.name());
         db.close();
         if (delete) {
