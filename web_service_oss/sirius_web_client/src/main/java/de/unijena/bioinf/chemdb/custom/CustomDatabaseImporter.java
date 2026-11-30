@@ -268,9 +268,7 @@ public class CustomDatabaseImporter {
             return Optional.empty();
         }
 
-        InChI inchi;
-        Smiles smiles;
-        IAtomContainer container;
+        final Molecule molecule;
         try {
             if (InChIs.isInchi(smilesOrInChI)) {
                 if (!InChIs.isConnected(smilesOrInChI)) {
@@ -285,9 +283,7 @@ public class CustomDatabaseImporter {
                     return Optional.empty();
                 }
 
-                container = InChISMILESUtils.getAtomContainerFromInchi(smilesOrInChI);
-                inchi = InChIs.newInChI(smilesOrInChI);
-                smiles = new Smiles(smilesGen.create(container));
+                molecule = moleculeFromInChI(smilesOrInChI, smilesGen);
             } else {
                 if (!SmilesU.isConnected(smilesOrInChI)) {
                     LoggerFactory.getLogger(getClass()).warn(
@@ -301,22 +297,35 @@ public class CustomDatabaseImporter {
                     return Optional.empty();
                 }
 
-                container = smilesParser.parseSmiles(smilesOrInChI);
-                smiles = new Smiles(smilesOrInChI);
-                inchi = InChISMILESUtils.getInchi(container, false);
+                molecule = moleculeFromSmiles(smilesOrInChI, smilesParser);
             }
-
-
         } catch (CDKException e) {
             LoggerFactory.getLogger(getClass()).warn(String.format("Error when parsing molecule: '%s'! Skipping.", smilesOrInChI));
             return Optional.empty();
         }
 
-        final Molecule molecule = new Molecule(container, smiles, inchi);
         molecule.ids.add(id);
         molecule.name = name;
         addMolecule(molecule);
         return Optional.of(molecule);
+    }
+
+    static Molecule moleculeFromSmiles(@NotNull String smiles, @NotNull SmilesParser smilesParser) throws CDKException {
+        final IAtomContainer container = smilesParser.parseSmiles(smiles);
+        return new Molecule(container, new Smiles(smiles), inchiOf(container));
+    }
+
+    /** InChI and InChIKey are computed from the parsed structure, never taken from the input, like for SMILES. */
+    static Molecule moleculeFromInChI(@NotNull String inChI, @NotNull SmilesGenerator smilesGen) throws CDKException {
+        final IAtomContainer container = InChISMILESUtils.getAtomContainerFromInchi(inChI);
+        return new Molecule(container, new Smiles(smilesGen.create(container)), inchiOf(container));
+    }
+
+    private static InChI inchiOf(@NotNull IAtomContainer container) throws CDKException {
+        final InChI inchi = InChISMILESUtils.getInchi(container, false);
+        if (inchi == null)
+            throw new CDKException("No InChI could be created for the structure.");
+        return inchi;
     }
 
     public void importStructuresFromSmileAndInChis(InputStream stream) throws IOException {
