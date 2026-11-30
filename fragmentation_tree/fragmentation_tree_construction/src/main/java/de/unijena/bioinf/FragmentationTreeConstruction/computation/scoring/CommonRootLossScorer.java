@@ -79,7 +79,7 @@ public class CommonRootLossScorer implements FragmentScorer<MolecularFormula>, P
 
     private static Element H= PeriodicTable.getInstance().getByName("H"), F = PeriodicTable.getInstance().getByName("F");
     private Double substituteFluor(MolecularFormula f, Function<MolecularFormula, Double> function) {
-        MolecularFormula g = f.substitute(H, F);
+        MolecularFormula g = f.substitute(F, H);
         if (g==f) return function.apply(f);
         else return Math.max(function.apply(f), function.apply(g));
     }
