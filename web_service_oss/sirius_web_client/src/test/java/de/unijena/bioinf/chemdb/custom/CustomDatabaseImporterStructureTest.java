@@ -20,6 +20,7 @@
 
 package de.unijena.bioinf.chemdb.custom;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.openscience.cdk.silent.SilentChemObjectBuilder;
@@ -57,5 +58,21 @@ public class CustomDatabaseImporterStructureTest {
         assertEquals(publishedKey2D, fromInChI.getInchi().key2D());
         assertEquals(fromSmiles.getInchi().key, fromInChI.getInchi().key);
         assertEquals(fromSmiles.getInchi().in3D, fromInChI.getInchi().in3D);
+    }
+
+    @Test
+    public void mainLayerEndsBeforeChargeProtonationStereoAndIsotopeLayers() {
+        String main = "C11H12N2O2/c12-9(11(14)15)5-7-6-13-10-4-2-1-3-8(7)10/h1-4,6,9,13H,5,12H2,(H,14,15)";
+        assertEquals(main, CustomDatabaseImporter.mainLayer("InChI=1S/" + main));
+        assertEquals(main, CustomDatabaseImporter.mainLayer("InChI=1S/" + main + "/t9-/m0/s1"));
+        assertEquals(main, CustomDatabaseImporter.mainLayer("InChI=1S/" + main + "/p+1/t9-/m0/s1"));
+        assertEquals("C2H6O/c1-2-3/h3H,2H2,1H3", CustomDatabaseImporter.mainLayer("InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3/i1D"));
+        assertEquals("C4H12N/c1-5(2,3)4/h1-4H3", CustomDatabaseImporter.mainLayer("InChI=1S/C4H12N/c1-5(2,3)4/h1-4H3/q+1"));
+    }
+
+    @Test
+    public void mainLayerOfNonStandardInChIEqualsTheStandardOne() {
+        assertEquals(CustomDatabaseImporter.mainLayer("InChI=1S/CH5N/c1-2/h2H2,1H3"),
+                CustomDatabaseImporter.mainLayer("InChI=1/CH5N/c1-2/h2H2,1H3/fCH5N/h2H2"));
     }
 }

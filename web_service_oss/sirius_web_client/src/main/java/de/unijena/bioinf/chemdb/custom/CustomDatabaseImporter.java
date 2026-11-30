@@ -72,6 +72,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static de.unijena.bioinf.ChemistryBase.utils.Utils.isNullOrBlank;
@@ -106,6 +108,11 @@ public class CustomDatabaseImporter {
     private final AtomicInteger structureRowsRead = new AtomicInteger();
     private final AtomicInteger structureRowsRejected = new AtomicInteger();
     private final Queue<String> rejectedExamples = new ConcurrentLinkedQueue<>();
+
+    // InChIs read and those whose structure got a different main layer, i.e. a different first InChIKey block
+    private final AtomicInteger inChIsRead = new AtomicInteger();
+    private final AtomicInteger inChIsWithChangedMainLayer = new AtomicInteger();
+    private final Queue<String> changedMainLayerExamples = new ConcurrentLinkedQueue<>();
 
     // todo make abstract and implement different versions for blob and document storage
     private CustomDatabaseImporter(@NotNull NoSQLCustomDatabase<?, ?> database, CdkFingerprintVersion version, WebAPI<?> api, @Nullable IFingerprinterCache ifpCache, int bufferSize, BioTransformerSettings bioTransformerSettings) {
@@ -284,6 +291,14 @@ public class CustomDatabaseImporter {
                 }
 
                 molecule = moleculeFromInChI(smilesOrInChI, smilesGen);
+                inChIsRead.incrementAndGet();
+                final String givenMainLayer = mainLayer(smilesOrInChI);
+                final String storedMainLayer = mainLayer(molecule.inchi.in3D);
+                if (!givenMainLayer.equals(storedMainLayer)) {
+                    inChIsWithChangedMainLayer.incrementAndGet();
+                    if (changedMainLayerExamples.size() < 3)
+                        changedMainLayerExamples.add("'" + givenMainLayer + "' -> '" + storedMainLayer + "'");
+                }
             } else {
                 if (!SmilesU.isConnected(smilesOrInChI)) {
                     LoggerFactory.getLogger(getClass()).warn(
@@ -328,6 +343,18 @@ public class CustomDatabaseImporter {
         return inchi;
     }
 
+    private static final Pattern NON_MAIN_INCHI_LAYER = Pattern.compile("/[qpbtmsifr]");
+
+    /**
+     * The main layer of an InChI - formula, connections and hydrogens, without the version prefix - from which the
+     * first block of its InChIKey is computed.
+     */
+    static String mainLayer(@NotNull String inChI) {
+        final int start = inChI.indexOf('/') + 1;
+        final Matcher m = NON_MAIN_INCHI_LAYER.matcher(inChI);
+        return m.find(start) ? inChI.substring(start, m.start()) : inChI.substring(start);
+    }
+
     public void importStructuresFromSmileAndInChis(InputStream stream) throws IOException {
         throwIfShutdown();
         // checkConnectionToUrl for SMILES and InChI formats
@@ -357,6 +384,18 @@ public class CustomDatabaseImporter {
         if (rejected == read) // unchecked, so the job wrappers pass the message on to the user instead of a generic one
             throw new IllegalArgumentException("No structure could be imported: " + message);
         LoggerFactory.getLogger(getClass()).warn(message);
+    }
+
+    /**
+     * Says how many InChIs were stored with a different main layer than given. Not an error: the stored InChI and
+     * InChIKey are always computed from the stored structure.
+     */
+    void reportChangedInChIs() {
+        final int changed = inChIsWithChangedMainLayer.get();
+        if (changed == 0)
+            return;
+        LoggerFactory.getLogger(getClass()).info("{} of {} InChIs were stored with a different main layer than given, so their InChIKey differs already in the first block, e.g. {}.",
+                changed, inChIsRead.get(), String.join(", ", changedMainLayerExamples));
     }
 
     public void importStructuresFromResources(List<InputResource<?>> structureFiles) throws IOException {
@@ -933,6 +972,7 @@ public class CustomDatabaseImporter {
             if (spectrumFiles != null && !spectrumFiles.isEmpty())
                 importer.importSpectraFromResources(spectrumFiles);
 
+            importer.reportChangedInChIs();
             importer.reportRejectedStructures();
         } finally {
             // update tags & statistics
