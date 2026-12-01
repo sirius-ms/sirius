@@ -18,6 +18,7 @@
 
 package de.unijena.bioinf.projectspace;
 
+import de.unijena.bioinf.ChemistryBase.ms.lcms.MsDataSourceReference;
 import de.unijena.bioinf.ChemistryBase.ms.lcms.QuantificationTable;
 import de.unijena.bioinf.ms.persistence.model.core.feature.AlignedFeatures;
 import de.unijena.bioinf.ms.persistence.model.core.feature.Feature;
@@ -30,11 +31,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * The quantification table lists a feature's intensity per LC-MS run it was measured in. A feature without a
@@ -66,6 +70,74 @@ public class NoSQLInstanceQuantificationTableTest {
         AlignedFeatures aligned = AlignedFeatures.singleton(feature);
         ps.importAlignedFeatures(List.of(aligned));
         return new NoSQLInstance(aligned, manager);
+    }
+
+    @SneakyThrows
+    private NoSQLInstance instanceOf(Feature first, Feature second) {
+        AlignedFeatures aligned = AlignedFeatures.builder().features(List.of(first, second)).averageMass(first.getAverageMass()).build();
+        ps.importAlignedFeatures(List.of(aligned));
+        return new NoSQLInstance(aligned, manager);
+    }
+
+    @SneakyThrows
+    private LCMSRun runOf(String name, String directory, String fileName) {
+        LCMSRun run = LCMSRun.builder().name(name)
+                .sourceReference(new MsDataSourceReference(URI.create("file:///" + directory + "/"), fileName, name, null))
+                .build();
+        ps.getStorage().insert(run);
+        return run;
+    }
+
+    private static Feature measuredIn(LCMSRun run, double apexIntensity) {
+        return Feature.builder()
+                .averageMass(200d)
+                .apexIntensity(apexIntensity)
+                .runId(run.getRunId())
+                .traceRef(new RawTraceRef(1, 0, 0, 5, 10, 0, 5, 10, 0))
+                .build();
+    }
+
+    /**
+     * Files converted with OpenMS all carry the run id "ru_0", which becomes the run name. Each run must still get
+     * its own sample, named after its file: GNPS FBMN takes a sample column only if it is named after the file,
+     * and maps the metadata table to it by that file name.
+     */
+    @Test
+    public void testRunsWithTheSameNameAreListedUnderTheirFileNames() {
+        LCMSRun first = runOf("ru_0", "data", "seedling1.mzML");
+        LCMSRun second = runOf("ru_0", "data", "seedling2.mzML");
+        NoSQLInstance instance = instanceOf(measuredIn(first, 1_000d), measuredIn(second, 2_000d));
+
+        QuantificationTable table = instance.getQuantificationTable().orElseThrow();
+        assertEquals(2, table.length());
+        assertEquals(1_000d, table.getAbundance("seedling1.mzML"));
+        assertEquals(2_000d, table.getAbundance("seedling2.mzML"));
+    }
+
+    @Test
+    public void testAFeatureOfOneRunUsesTheSameSampleNameAsTheOtherFeatures() {
+        LCMSRun first = runOf("ru_0", "data", "seedling1.mzML");
+        LCMSRun second = runOf("ru_0", "data", "seedling2.mzML");
+        instanceOf(measuredIn(first, 1_000d), measuredIn(second, 2_000d));
+        NoSQLInstance onlyInSecond = instanceOf(measuredIn(second, 3_000d));
+
+        QuantificationTable table = onlyInSecond.getQuantificationTable().orElseThrow();
+        assertEquals(1, table.length());
+        assertEquals("seedling2.mzML", table.getName(0));
+        assertEquals(3_000d, table.getAbundance(0));
+    }
+
+    /** two files of the same name from different folders are still two samples */
+    @Test
+    public void testRunsWithTheSameFileNameStayApart() {
+        LCMSRun first = runOf("sample", "day1", "sample.mzML");
+        LCMSRun second = runOf("sample", "day2", "sample.mzML");
+        NoSQLInstance instance = instanceOf(measuredIn(first, 1_000d), measuredIn(second, 2_000d));
+
+        QuantificationTable table = instance.getQuantificationTable().orElseThrow();
+        assertEquals(2, table.length());
+        assertNotEquals(table.getName(0), table.getName(1));
+        assertEquals(Set.of(1_000d, 2_000d), Set.of(table.getAbundance(table.getName(0)), table.getAbundance(table.getName(1))));
     }
 
     @Test
