@@ -1,6 +1,12 @@
 # Changelog
 
 ## SIRIUS 6
+#### 6.6.4 (2026-12-01)
+- fixed: the quantification table of the FBMN export put samples whose files share a run id, e.g.
+  files converted with OpenMS, into one column, and named its columns so that GNPS ignored them: the
+  molecular network had no sample abundances and no metadata groups. Samples are now named after
+  their files (GUI and CLI)
+
 #### 6.6.3 (2026-11-28)
 - fixed: recomputing ZODIAC logged an error for every formula candidate and kept the old ZODIAC
   scores of features it skipped (GUI, CLI and API)
