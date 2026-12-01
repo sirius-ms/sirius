@@ -1,10 +1,10 @@
 [versions]
-springBoot = "4.0.9"
+springBoot = "4.0.10"
 springDoc = "3.0.3"
 # springDoc 3.0.3 bundles swagger-ui 5.32.2, whose DOMPurify (3.3.2) has known CVEs; 5.34.1 carries DOMPurify 3.4.17.
 # Drop this pin once a springDoc release for our Spring Boot line bundles a newer swagger-ui by itself.
 swaggerUi = "5.34.1"
-# Spring Boot 4.0.10 and 4.1.3 still manage Tomcat 11.0.27, which has known CVEs (fixed in 11.0.29).
+# Spring Boot 4.0.10, 4.1.3 and 4.2.0 still manage Tomcat 11.0.27, which has known CVEs (fixed in 11.0.29).
 # Drop this pin once the Spring Boot BOM manages 11.0.29 or newer.
 tomcat = "11.0.29"
 jjobs = "0.14.2"
@@ -42,7 +42,6 @@ zip4jvm = "1.8"
 jimfs = "1.3.2"
 # comes in through jimfs, minio, BioTransformer and others; the version they bring (33.4.8) has known vulnerabilities
 guava = "33.7.2-jre"
-mariadb = "3.5.11"  # newer than the Spring Boot BOM manages (3.5.10), which has known vulnerabilities
 therapi = "0.16.0"
 splash = "1.8"
 secureApi = "1.2.1"
@@ -149,7 +148,7 @@ springDataJpa = { group = "org.springframework.data", name = "spring-data-jpa" }
 springDataMongodb = { group = "org.springframework.data", name = "spring-data-mongodb" }
 springBootStarterWebflux = { group = "org.springframework.boot", name = "spring-boot-starter-webflux" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
-mariadbClient = { group = "org.mariadb.jdbc", name = "mariadb-java-client", version.ref = "mariadb" }
+mariadbClient = { group = "org.mariadb.jdbc", name = "mariadb-java-client" }
 scribejavaApis = { group = "com.github.scribejava", name = "scribejava-apis", version.ref = "scribejava" }
 scribejavaHttpclientOkhttp = { group = "com.github.scribejava", name = "scribejava-httpclient-okhttp", version.ref = "scribejava" }
 ejmlFdense = { group = "org.ejml", name = "ejml-fdense", version.ref = "ejml" }
