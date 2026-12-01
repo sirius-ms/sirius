@@ -2,8 +2,34 @@
 
 ## SIRIUS 6
 #### 6.6.4 (2026-12-01)
-- fixed: the quantification table of the FBMN export put samples whose files share a run id, e.g.
-  files converted with OpenMS, into one column, and named its columns so that GNPS ignored them: the
+
+- **Please note when upgrading: Rerun projects computed over the API with explicit settings.**
+  Since 6.3.5, settings that a client
+  sent as nested objects were replaced by placeholders without an error: the ZODIAC epochs, edge
+  filter thresholds and library scoring, so ZODIAC failed, and the SIRIUS heuristic and ILP timeout
+  settings, so SIRIUS computed heuristic fragmentation trees only and without a timeout. A project
+  keeps these settings for later runs, so rerun them with explicit values. Computations started from
+  the GUI or the CLI are not affected (API)
+
+
+- improvement: a custom database import says how many imported InChIs were stored with a different
+  main layer than given, with examples (GUI, CLI and API)
+- fixed: the description of the accepted import files was not shown over the drop field of the
+  custom database import (GUI)
+- fixed: ZODIAC and SIRIUS settings sent over the API were ignored, see above (API)
+- fixed: importing a structure table with InChIs into a custom database failed with a
+  `NullPointerException` (GUI, CLI and API)
+- fixed: spectral library search in a custom database failed for every feature with "No value
+  present" when the database location was spelled differently than SIRIUS stores it, e.g. with
+  forward slashes on Windows (GUI, CLI and API)
+- fixed: the formula computation could stop with "Loss H (...) was scored NaN" for candidates with
+  Mg, B, Fe, Zn or Se (GUI)
+- fixed: since 6.5.4, fluorinated losses and fragments (e.g. of PFAS) were not scored like their
+  hydrogen counterparts (GUI, CLI and API)
+- fixed: a background run whose computation failed ended as DONE without an error message and left
+  its features locked; it now ends as FAILED with the cause (GUI and API)
+- fixed: the quantification table of the FBMN export put samples whose files share a run id,
+  into one column, and named its columns so that GNPS ignored them: the
   molecular network had no sample abundances and no metadata groups. Samples are now named after
   their files (GUI and CLI)
 
@@ -32,24 +58,25 @@
 - fixed: a project opened in a new window appeared behind the current window (GUI)
 
 ### 6.6.0 (2026-11-27)
-**Please note when upgrading**
-- **Compact your projects once.** Projects written by earlier versions take up to three times more
-  disk space than they need, and so do custom structure and spectral databases. SIRIUS says in the log
-  when a project would benefit; compacting it repairs it. See the fix below for details (GUI, CLI and
-  API)
-- **The SIRIUS service accepts connections from the same computer only.** It used to listen on all
+
+- **Please note when upgrading: Compact your projects once.** Projects written by earlier versions take up 
+  to three times more disk space than they need, and so do custom structure and spectral databases. SIRIUS 
+  says in the log when a project would benefit; compacting it repairs it. See the fix below for details 
+  (GUI, CLI and API)
+- **Please note when upgrading: The SIRIUS service accepts connections from the same computer only.** It used to listen on all
   network interfaces, which made its unencrypted HTTP API reachable from the whole network. To reach
   it from another computer or from outside a container, start it with `--address 0.0.0.0` or set the
   `SERVER_ADDRESS` environment variable (API)
-- **The Java SDK no longer brings libraries it does not use**: fastutil, commons-lang3,
+- **Please note when upgrading: The Java SDK no longer brings libraries it does not use**: fastutil, commons-lang3,
   commons-math3, commons-io, commons-compress, commons-codec, concurrent-locks, the Jakarta
   Persistence and XML Binding APIs with the JAXB runtime, and the slf4j-jdk14 logging binding; jjobs
   comes only with `sirius-sdk.jjobs`. Projects that use one of these without declaring it have to
   declare it now (SDK)
-- **Some results can differ from 6.5**: isotope peaks in MS/MS spectra are now removed before the
+- **Please note when upgrading: Some results can differ from 6.5**: isotope peaks in MS/MS spectra are now removed before the
   fragmentation tree is computed, fragmentation trees score common fragments again, and the ion
   source field of MGF files is no longer read as an adduct. See the changes and fixes below (GUI, CLI
   and API)
+
 
 - feature: filter and sort features by MS1 intensity:
   - a minimum peak height or peak area in the filter dialog, either in raw instrument counts or in
