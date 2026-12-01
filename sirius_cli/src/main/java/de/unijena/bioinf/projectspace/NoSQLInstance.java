@@ -27,6 +27,7 @@ import de.unijena.bioinf.ChemistryBase.chem.RetentionTime;
 import de.unijena.bioinf.ChemistryBase.ms.DetectedAdducts;
 import de.unijena.bioinf.ChemistryBase.ms.Ms2Experiment;
 import de.unijena.bioinf.ChemistryBase.ms.ft.FTree;
+import de.unijena.bioinf.ChemistryBase.ms.lcms.MsDataSourceReference;
 import de.unijena.bioinf.ChemistryBase.ms.lcms.QuantificationMeasure;
 import de.unijena.bioinf.ChemistryBase.ms.lcms.QuantificationTable;
 import de.unijena.bioinf.GibbsSampling.ZodiacScore;
@@ -229,16 +230,38 @@ public class NoSQLInstance implements Instance {
         // an intensity as well, its precursor peak height, but has no run to be listed under
         List<Feature> features = feature.getFeatures().stream().flatMap(List::stream)
                 .filter(x -> x.getTraceReference().isPresent() && x.getApexIntensity() != null).toList();
-        List<LCMSRun> samples = new ArrayList<>();
-        for (Feature value : features) {
-            samples.add(storage.getByPrimaryKey(value.getRunId(), LCMSRun.class).orElse(null));
-        }
+        if (features.isEmpty())
+            return Optional.of(new QuantTableImpl(QuantificationMeasure.APEX));
 
+        Long2ObjectMap<String> sampleNames = sampleNamesByRun(storage);
         QuantTableImpl table = new QuantTableImpl(QuantificationMeasure.APEX);
-        String[] sampleNames = samples.stream().map(x -> x.getName() == null ? "unknown" : x.getName()).toArray(String[]::new);
-        for (int k = 0; k < features.size(); ++k)
-            table.add(sampleNames[k], features.get(k).getApexIntensity());
+        for (Feature f : features)
+            table.add(sampleNames.get(f.getRunId().longValue()), f.getApexIntensity());
         return Optional.of(table);
+    }
+
+    /**
+     * One sample name per LC-MS run of the project, unique among the runs, so every run gets its own sample. A run
+     * is named after its source file, extension included: GNPS FBMN takes a sample column only if it is named
+     * after its file, and maps the metadata table to it by that name. The run name does not do: it is often the
+     * run id inside the file, which e.g. OpenMS sets to "ru_0" in every file. Runs that would still share a name,
+     * such as files of the same name from different folders, get their run id appended.
+     */
+    private static Long2ObjectMap<String> sampleNamesByRun(Database<?> storage) throws IOException {
+        Long2ObjectMap<String> names = new Long2ObjectOpenHashMap<>();
+        names.defaultReturnValue("unknown");
+        for (LCMSRun run : storage.findAll(LCMSRun.class)) {
+            String name = Optional.ofNullable(run.getSourceReference()).flatMap(MsDataSourceReference::getFileName)
+                    .or(() -> Optional.ofNullable(run.getName()))
+                    .filter(n -> !n.isBlank())
+                    .orElse("unknown");
+            names.put(run.getRunId(), name);
+        }
+        Map<String, Long> runsPerName = names.values().stream().collect(Collectors.groupingBy(n -> n, Collectors.counting()));
+        for (Long2ObjectMap.Entry<String> e : names.long2ObjectEntrySet())
+            if (runsPerName.get(e.getValue()) > 1)
+                e.setValue(e.getValue() + "_" + e.getLongKey());
+        return names;
     }
 
 
