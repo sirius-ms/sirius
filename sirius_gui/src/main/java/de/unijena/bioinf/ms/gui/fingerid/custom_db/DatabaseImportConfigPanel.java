@@ -381,7 +381,10 @@ public class DatabaseImportConfigPanel extends SubToolConfigPanel<ImportDBOption
 
         TextHeaderPanel<Box> r =  new TextHeaderPanel<>("Add compound and/or spectra files" , box,0, GuiUtils.MEDIUM_GAP);
         r.setBorder(BorderFactory.createEmptyBorder(0,GuiUtils.MEDIUM_GAP,0,GuiUtils.MEDIUM_GAP));
-        getPositionalParameterDescription(0).ifPresent(description -> r.setToolTipText(GuiUtils.formatToolTip(300, description)));
+        getPositionalParameterDescription(0).map(description -> GuiUtils.formatToolTip(300, description)).ifPresent(toolTip -> {
+            r.setToolTipText(toolTip);
+            fileList.setToolTipText(toolTip); // the drop field: child components do not inherit the panel's tooltip
+        });
         return r;
     }
 
